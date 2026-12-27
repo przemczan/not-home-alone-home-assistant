@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
-from custom_components.nothomealone.const import REGULAR_REFRESH
+from custom_components.nothomealone.const import DOMAIN, REGULAR_REFRESH
 
 from .fake_server import FakeServer
 
@@ -29,24 +29,40 @@ async def a_moment() -> None:
     await asyncio.sleep(0.1)
 
 
+def _reading(hass: HomeAssistant) -> bool:
+    """Tell whether something is still read. The tasks that wait for events never end."""
+    return any(
+        isinstance(task, asyncio.Task)
+        and not task.done()
+        and not task.get_name().endswith(" events")
+        for entry in hass.config_entries.async_entries(DOMAIN)
+        for task in entry._background_tasks
+    )
+
+
 async def regular_refresh(hass: HomeAssistant, server: FakeServer) -> None:
-    """Let the time of the next regular refresh come. The test needs `never_silent`."""
+    """Let the time of the next regular refresh come. The test needs `never_silent`.
+
+    What is still being read is waited for, as moving the time on would end it.
+    """
+    await eventually(lambda: not _reading(hass))
     reads = server.requests[THIS_CONNECTION]
     async_fire_time_changed(hass, dt_util.utcnow() + REGULAR_REFRESH + timedelta(seconds=5))
     await eventually(lambda: server.requests[THIS_CONNECTION] > reads)
     await hass.async_block_till_done(wait_background_tasks=False)
 
 
-async def read_again(server: FakeServer, entry: MockConfigEntry, subscriptions: int) -> None:
-    """Wait until everything was read for a subscription, as moving the time on would end that."""
+async def refresh_with_new_subscription(
+    hass: HomeAssistant, server: FakeServer, entry: MockConfigEntry
+) -> None:
+    """Let a regular refresh change the subscription, and wait until everything was read for it.
+
+    Moving the time on before that would end the reads that are still running.
+    """
     coordinator = entry.runtime_data
-    await eventually(
-        lambda: (
-            len(server.subscriptions) == subscriptions
-            and coordinator.live_events.subscribed
-            and coordinator._refetching is None
-        )
-    )
+    read_at = coordinator.last_refetch_time
+    await regular_refresh(hass, server)
+    await eventually(lambda: coordinator.last_refetch_time != read_at)
 
 
 def warnings(caplog: pytest.LogCaptureFixture) -> list[str]:

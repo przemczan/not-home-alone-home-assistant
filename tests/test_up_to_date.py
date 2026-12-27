@@ -14,7 +14,14 @@ from custom_components.nothomealone import shared_module
 from custom_components.nothomealone.server.models import Module
 
 from .fake_server import FakeServer, problem
-from .helpers import THIS_CONNECTION, a_moment, eventually, read_again, regular_refresh, warnings
+from .helpers import (
+    THIS_CONNECTION,
+    a_moment,
+    eventually,
+    refresh_with_new_subscription,
+    regular_refresh,
+    warnings,
+)
 from .module_items import shopping_list, task
 
 pytestmark = pytest.mark.usefixtures("never_silent")
@@ -206,20 +213,17 @@ async def test_a_missing_module(
     assert shown(hass) == ALL - {OF_MODULE[module]}
 
     server.modules[module] = "view"
-    await regular_refresh(hass, server)
-    await read_again(server, entry, subscriptions=2)
+    await refresh_with_new_subscription(hass, server, entry)
     await eventually(lambda: shown(hass) == ALL and not unavailable(hass))
     er.async_get(hass).async_update_entity(OF_MODULE[module], name="Ours")
 
     server.modules[module] = "none"
-    await regular_refresh(hass, server)
-    await read_again(server, entry, subscriptions=3)
+    await refresh_with_new_subscription(hass, server, entry)
     await eventually(lambda: shown(hass) == ALL - {OF_MODULE[module]})
     assert er.async_get(hass).async_get(OF_MODULE[module]) is None
 
     server.modules[module] = "view"
-    await regular_refresh(hass, server)
-    await read_again(server, entry, subscriptions=4)
+    await refresh_with_new_subscription(hass, server, entry)
     await eventually(lambda: shown(hass) == ALL and not unavailable(hass))
     again = er.async_get(hass).async_get(OF_MODULE[module])
     assert again is not None

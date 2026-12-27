@@ -23,7 +23,8 @@ spec holds.
   ([connecting](connecting.md)), and the
   [regular refresh](staying-up-to-date.md#the-regular-refresh) with its members.
 - The family's and members' devices, and diagnostics.
-- Merging it makes release 0.1.0.
+- It set version 0.1.0, which was never released: the repository had no description and
+  topics yet, so the Marketplace's check failed.
 
 ## 2. Show
 

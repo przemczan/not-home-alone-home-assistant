@@ -30,7 +30,7 @@ class FakeServer:
     def __init__(self) -> None:
         """Start as a server where everything works."""
         self.tokens = {TOKEN}
-        self.release = "1.9.0"
+        self.release = "1.29.0"
         self.family_id = FAMILY_ID
         self.family_name: str | None = "The Kowalskis"
         self.members = {ANNA: "Anna", OLEK: "Olek"}

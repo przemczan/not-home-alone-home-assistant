@@ -79,7 +79,7 @@ def _redirect(server: FakeServer) -> None:
 
 
 def _older_server(server: FakeServer) -> None:
-    server.release = "1.8.0"
+    server.release = "1.28.0"
     server.answers_instead[THIS_CONNECTION] = problem(404, "not-found")
 
 
@@ -110,7 +110,7 @@ def _broken_answer(server: FakeServer) -> None:
             TOKEN,
             "base",
             "server_too_old",
-            {"release": "1.8.0", "oldest": OLDEST_SERVER_VERSION},
+            {"release": "1.28.0", "oldest": OLDEST_SERVER_VERSION},
         ),
         (_starting_behind_a_proxy, TOKEN, "base", "cannot_reach_server", {}),
         (_too_many_requests, TOKEN, "base", "too_many_requests", {"minutes": "2"}),

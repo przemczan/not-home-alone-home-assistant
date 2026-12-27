@@ -18,7 +18,7 @@ from pytest_homeassistant.common import MockConfigEntry
 from custom_components.nothomealone.const import DOMAIN
 
 from .fake_server import ANNA, OLEK, FakeServer
-from .helpers import eventually, read_again, regular_refresh, warnings
+from .helpers import eventually, refresh_with_new_subscription, regular_refresh, warnings
 
 pytestmark = pytest.mark.usefixtures("never_silent")
 
@@ -176,10 +176,9 @@ async def test_the_ability_to_know_who_is_home(
     assert shown(hass) == set()
     assert server.requests["/api/v1/integrations/home-or-away"] == 0
 
-    for subscriptions, given in enumerate((True, False, True), start=2):
+    for given in (True, False, True):
         server.abilities["knowWhoIsHome"] = given
-        await regular_refresh(hass, server)
-        await read_again(server, entry, subscriptions)
+        await refresh_with_new_subscription(hass, server, entry)
         there = {ANNA_TRACKER, EVERYONE_OUT, EVENTS} if given else set[str]()
         await eventually(lambda there=there: shown(hass) == there)  # type: ignore[misc]
     await eventually(lambda: state_of(hass, ANNA_TRACKER) == STATE_HOME)

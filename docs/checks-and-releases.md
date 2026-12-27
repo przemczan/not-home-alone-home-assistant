@@ -20,6 +20,7 @@ Run with uv, on a computer and on GitHub alike:
 | The `server/` boundary | A test that fails when a file there imports `homeassistant` |
 | English and Polish have the same texts | A test |
 | The changelog has a part for the manifest's version | A test |
+| The [guide's](guide.md#automations-to-copy) automations work as written | A test that takes them from the guide |
 | Behaviour | pytest with [`pytest-homeassistant`](research/home-assistant.md#tests) |
 | Home Assistant's rules | hassfest, on GitHub only |
 | The Marketplace's rules | the HACS action, on GitHub only |
@@ -40,22 +41,28 @@ Run with uv, on a computer and on GitHub alike:
 With a made-up family, never the family's own server:
 
 1. **NotHomeAlone**, in its checkout, with Node 24: `pnpm install`, `pnpm build`,
-   then `DATA_DIR=<an empty folder> pnpm --filter @nothomealone/server start`. It
-   listens on port 8470.
-2. `DATA_DIR=<the same folder> pnpm setup-link` prints the link for the first
-   admin. The server's `tools/load` can fill in a family.
-3. In Settings › Integrations, make a connection and copy its token. The server's
-   `home-assistant-check` tells whether the connection itself works.
+   then in `apps/server`:
+
+   ```sh
+   DATA_DIR=<an empty folder> LISTEN_HOST=127.0.0.1 LISTEN_PORT=8470 \
+     PUBLIC_ORIGIN=http://localhost:8470 node dist/main.js
+   ```
+2. `DATA_DIR=<the same folder> node dist/cli.js setup-link`, there too, prints the
+   link for the first admin.
+3. In Settings › Integrations, make a connection and copy its token.
 4. **Home Assistant**, from this checkout, as the
    [README](../README.md#run-it-in-home-assistant) says.
 5. Add NotHomeAlone with `http://localhost:8470` and the token.
 
-Step 4 was run with the tests' fake server. Steps 1 to 3 were put together from
-NotHomeAlone's docs and **weren't run yet**. The first Task to use them corrects
-them. Home or away also needs positions from a phone, or a script that sends them.
+**Never add `default_config:`** to that Home Assistant. It searches the network it is
+on, and finds the home's real devices.
 
-Installing from the Marketplace needs a GitHub account connected in Home Assistant,
-so only the user can try that.
+Home or away also needs positions. The server takes them only from a member signed in
+the way the mobile app does, so a script has to sign in like that too.
+
+These steps were run for the [try-out](try-out.md). Installing from the Marketplace
+needs a GitHub account connected in Home Assistant, so
+[only the user can try that](try-out.md#for-the-user-to-try).
 
 ## Version numbers
 

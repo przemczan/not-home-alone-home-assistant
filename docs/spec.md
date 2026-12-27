@@ -54,10 +54,9 @@ waiting for approval, sent back. Beside them:
   The guide recommends **2026.12.2 or later**, which
   [fixes a critical security flaw](research/home-assistant.md#versions).
 - **NotHomeAlone:** the first release with `this-connection`. None had it on
-  2026-12-27: the newest was v1.8.0. The number is one constant,
-  `OLDEST_SERVER_VERSION`. It is `1.9.0` until that release is out, which is only
-  our guess at the next number. The try-out checks it against the real release
-  ([build plan](build-plan.md)).
+  2026-12-27: neither 1.28.0, the newest, nor the beta 1.29.0-beta.7. The number
+  is one constant, `OLDEST_SERVER_VERSION`. It is `1.29.0`, the release those betas
+  lead to, and has to be checked once that one is out.
 - A server is too old when it has no `this-connection`, not when its number is
   low: one run from its repository calls itself `0.0.0`.
 

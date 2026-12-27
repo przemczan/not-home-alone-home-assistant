@@ -7,6 +7,7 @@ import pytest
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
+from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
@@ -67,7 +68,7 @@ async def test_each_member_is_a_device(
     anna = registry.async_get_device_by_identifier((DOMAIN, ANNA), connected.entry_id)
 
     assert family is not None
-    assert (family.name, family.sw_version) == ("The Kowalskis", "1.9.0")
+    assert (family.name, family.sw_version) == ("The Kowalskis", "1.29.0")
     assert family.configuration_url == server.address
     assert anna is not None
     assert (anna.name, anna.via_device_id) == ("Anna", family.id)
@@ -217,20 +218,23 @@ async def test_a_server_that_is_down_at_the_start(
     await server.start()
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=1))
     await eventually(lambda: entry.state is ConfigEntryState.LOADED)
+    # Its socket is still opening, and the fake server must not stop in the middle of that.
+    await eventually(lambda: entry.runtime_data.last_refetch_time is not None)
+    await hass.config_entries.async_unload(entry.entry_id)
 
 
 async def test_a_server_that_became_too_old(
     hass: HomeAssistant, server: FakeServer, entry: MockConfigEntry
 ) -> None:
     """It is tried again too, so an update there is enough."""
-    server.release = "1.8.0"
+    server.release = "1.28.0"
     server.answers_instead[THIS_CONNECTION] = problem(404, "not-found")
 
     await hass.config_entries.async_setup(entry.entry_id)
 
     assert entry.state is ConfigEntryState.SETUP_RETRY
     assert entry.error_reason_translation_key == "server_too_old"
-    assert entry.error_reason_translation_placeholders == {"release": "1.8.0", "oldest": "1.9.0"}
+    assert entry.error_reason_translation_placeholders == {"release": "1.28.0", "oldest": "1.29.0"}
 
 
 async def test_a_token_that_ended_while_home_assistant_was_off(
@@ -328,7 +332,8 @@ async def test_diagnostics_hold_no_personal_details(
         assert secret not in text
     for name in (*server.members.values(), "Zosia", "Secret presents", "Call the doctor"):
         assert name not in text
-    assert diagnostics["versions"] == {"integration": "0.1.0", "server": "1.9.0"}
+    integration = await async_get_integration(hass, DOMAIN)
+    assert diagnostics["versions"] == {"integration": str(integration.version), "server": "1.29.0"}
     assert diagnostics["counts"] == {
         "members": 2,
         "calendar": 1,

@@ -22,21 +22,29 @@ NotHomeAlone under the connection's own name ([more](docs/actions.md)).
 
 What is shown follows changes in NotHomeAlone by itself, and a part the connection may not
 view is left out ([more](docs/what-it-shows.md)). Each member is a device too.
-What comes next is in the [build plan](docs/build-plan.md).
 
-It needs **Home Assistant 2026.11.0** and **NotHomeAlone 1.9.0**, or later.
+![A dashboard with the calendar, open tasks, a shopping list and who is home](docs/images/dashboard.png)
+
+**The [guide](docs/guide.md)** takes a family from installing it to a dashboard, with
+automations to copy.
+
+It needs **Home Assistant 2026.11.0** and **NotHomeAlone 1.29.0**, or later. Take
+Home Assistant 2026.12.2 or later: it fixes a critical security flaw.
+
+<!-- ha-marketplace:exclude-start -->
 
 ## Connect
 
-1. In Home Assistant's Marketplace, choose **Add from link** and give
-   `przemczan/not-home-alone-home-assistant`. Restart Home Assistant after the
-   install.
+1. In Home Assistant, open **Settings › Marketplace**, choose **Add from link** and give
+   `https://github.com/przemczan/not-home-alone-home-assistant`. Restart Home Assistant
+   after the install.
 2. In NotHomeAlone, an admin opens **Settings › Integrations**, presses **Connect an
    app** and copies the address and the token.
 3. In Home Assistant, open **Settings › Devices & services › Add integration ›
    NotHomeAlone**, and paste both.
 
-What each message means is in [connecting](docs/connecting.md#messages).
+Each step is in the [guide](docs/guide.md), and what each message means in
+[connecting](docs/connecting.md#messages).
 
 ## Work on it
 
@@ -53,7 +61,8 @@ You need [uv](https://docs.astral.sh/uv/). It gets Python by itself.
 | Test on the newest Home Assistant | `uv run --isolated --no-project --with "pytest-homeassistant[bluetooth]" pytest` |
 
 GitHub runs the same, and Home Assistant's and the Marketplace's own checks
-([more](docs/checks-and-releases.md)).
+([more](docs/checks-and-releases.md)). What comes next is in the
+[build plan](docs/build-plan.md).
 
 ### Run it in Home Assistant
 
@@ -73,6 +82,8 @@ it is in [checks and releases](docs/checks-and-releases.md#against-a-real-home-a
 
 A new version in `manifest.json` with its part in the [changelog](CHANGELOG.md) makes
 a release once it is on `main` ([how](docs/checks-and-releases.md#making-a-release)).
+
+<!-- ha-marketplace:exclude-end -->
 
 ## Licence
 

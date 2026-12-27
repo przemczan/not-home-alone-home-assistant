@@ -8,15 +8,16 @@ in its `packages/contracts/src`; the files are named below.
 
 | Route | Answers | Source |
 |---|---|---|
-| `GET /api/meta`, no token | `apiVersions` (each `version`, optional `sunset`), `release`, `appPasskeys`. Older servers have it too, v1.8.0 included | `platform.ts` |
+| `GET /api/meta`, no token | `apiVersions` (each `version`, optional `sunset`), `release`, `appPasskeys`. Older servers have it too, 1.28.0 included | `platform.ts` |
 | `GET /api/v1/integrations/this-connection` | `id`, `name`, `familyId`, `familyName` (may be null), `version`, `modules` (list of `key`, `permission`), `abilities` | `integrations.ts` |
 | `GET /api/v1/integrations/members` | `members`: `id`, `displayName`, `colour`, `customColour`; removed members are left out | `integrations.ts` |
 
 - `modules` has `calendar`, `shopping-list` and `tasks`, each `view` or `none`.
   `abilities` has `sendNotifications`, `createTasks` and `knowWhoIsHome`.
 - `familyId` stays the same after a restore or a new address.
-- `this-connection` isn't in v1.8.0, the newest release tag on that day. An
-  unknown API path there answers 404 `not-found`, while `/api/meta` still gives
+- `this-connection` isn't in 1.28.0, the newest release on that day, nor in the
+  beta 1.29.0-beta.7. The newer releases' tags look like `web-1.28.0_mobile-0.10.0`.
+  An unknown API path there answers 404 `not-found`, while `/api/meta` still gives
   the release. An unknown path outside `/api` answers the web app's page.
 - A server run from the repository answers version `0.0.0`. A development build
   is `<next version>-dev+<sha7>`.

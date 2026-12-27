@@ -1,9 +1,7 @@
 """The family events that automations start from (docs/events-and-home-or-away.md)."""
 
-from collections.abc import Iterator
 from datetime import timedelta
 from typing import Any
-from unittest.mock import patch
 
 import pytest
 from homeassistant.const import STATE_HOME, STATE_UNAVAILABLE
@@ -19,7 +17,7 @@ from .fake_server import ANNA, OLEK, FakeServer, problem
 from .helpers import a_moment, eventually, regular_refresh, warnings
 from .module_items import task
 
-pytestmark = pytest.mark.usefixtures("never_silent")
+pytestmark = pytest.mark.usefixtures("never_silent", "no_example_blueprints")
 
 TASK_EVENTS = "event.the_kowalskis_task_events"
 HOME_OR_AWAY_EVENTS = "event.the_kowalskis_home_or_away_events"
@@ -35,13 +33,6 @@ GOT_HOME = "location.member-got-home"
 @pytest.fixture(autouse=True)
 def _anna_shares_it(server: FakeServer) -> None:
     server.home_or_away = {ANNA: "home"}
-
-
-@pytest.fixture(autouse=True)
-def _no_example_blueprints() -> Iterator[None]:
-    """Keep Home Assistant's automations from copying theirs into this repository."""
-    with patch("homeassistant.components.blueprint.models.DomainBlueprints.async_populate"):
-        yield
 
 
 async def automate(hass: HomeAssistant) -> list[Event[dict[str, Any]]]:

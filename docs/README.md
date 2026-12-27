@@ -11,6 +11,9 @@ What the integration is and why, written before it is built. Start with the
 - [events-and-home-or-away.md](events-and-home-or-away.md): what an automation can start from, and who is home.
 - [actions.md](actions.md): sending a notification and creating a task.
 - [staying-up-to-date.md](staying-up-to-date.md): live events, a lost connection, the regular refresh.
+- [guide.md](guide.md): for families, from installing it to a dashboard and automations.
+- [try-out.md](try-out.md): what was tried with a real Home Assistant and server, and
+  what wasn't.
 - [checks-and-releases.md](checks-and-releases.md): tests, trying it for real, versions and releases.
 - [build-plan.md](build-plan.md): what each later Task builds.
 
@@ -46,8 +49,9 @@ decision isn't rewritten once agreed but replaced by a new one.
 3. Who may be given a task isn't known beforehand. The action fails and says so.
 4. A place given as a link has no text for a connection, so the calendar shows none.
 5. No release has the integrations work yet, so the oldest version has only a
-   guessed number, `1.9.0`.
+   guessed number, `1.29.0`.
 
 **Not confirmed yet:**
 
-- The steps for running it against real servers, which weren't run.
+- Installing from the link and getting an update, which
+  [only the user can try](try-out.md#for-the-user-to-try).

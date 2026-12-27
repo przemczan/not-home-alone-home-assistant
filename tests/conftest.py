@@ -3,6 +3,7 @@
 import logging
 from collections.abc import AsyncGenerator, Iterator
 from datetime import timedelta
+from unittest.mock import patch
 
 import pytest
 from homeassistant.const import CONF_ADDRESS, CONF_TOKEN
@@ -34,6 +35,13 @@ def _quick_waits(monkeypatch: pytest.MonkeyPatch) -> None:
 def never_silent(monkeypatch: pytest.MonkeyPatch) -> None:
     """Keep the socket when a test moves the time on, as that ends asyncio's own waits too."""
     monkeypatch.setattr(live_events, "SILENCE_SECONDS", timedelta(days=9).total_seconds())
+
+
+@pytest.fixture
+def no_example_blueprints() -> Iterator[None]:
+    """Keep Home Assistant's automations from copying theirs into this repository."""
+    with patch("homeassistant.components.blueprint.models.DomainBlueprints.async_populate"):
+        yield
 
 
 @pytest.fixture(autouse=True)

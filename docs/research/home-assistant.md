@@ -20,6 +20,9 @@ have was checked in the source of 2026.11.0, linked as "source".
 - `hacs.json` takes `name`, `homeassistant` (the oldest version, checked only
   with releases), `zip_release`, `filename` and a few more. Unknown keys fail the
   [check on GitHub][validate].
+- The README is the repository's page in the Marketplace. What stands between
+  `<!-- ha-marketplace:exclude-start -->` and `<!-- ha-marketplace:exclude-end -->`
+  is left out there, from 2026.12 ([structure][structure]).
 - **Releases:** families get the [latest GitHub release][releases], and a tag
   alone isn't enough. Without any release they get the newest commit.
 - Description, topics, open issues, a licence and a brand icon are asked for by
