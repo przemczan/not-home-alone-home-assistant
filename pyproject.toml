@@ -1,0 +1,63 @@
+[project]
+name = "nothomealone-home-assistant"
+# The integration's version is in custom_components/nothomealone/manifest.json.
+version = "0"
+description = "Home Assistant integration for NotHomeAlone, a self-hosted family hub"
+readme = "README.md"
+license = "AGPL-3.0-only"
+requires-python = ">=3.14.2"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "mypy",
+    "ruff",
+    # Its version is always exactly Home Assistant's: the oldest supported one, as in hacs.json.
+    # Its fixtures patch the Bluetooth libraries that Home Assistant brings, in the extra's versions.
+    "pytest-homeassistant[bluetooth]==2026.11.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.ruff.lint]
+select = [
+    "A", "ANN", "ARG", "ASYNC", "B", "BLE", "C4", "D2", "D4", "DTZ", "E", "ERA", "F", "FA",
+    "G", "I", "ICN", "ISC", "LOG", "N", "PERF", "PIE", "PL", "PT", "PTH", "RET", "RUF", "S",
+    "SIM", "SLF", "T20", "TID", "TRY", "UP", "W",
+]
+ignore = [
+    "ANN401",  # What comes from the server's JSON is Any until it is parsed.
+    "D203", "D213", "D413",  # Their opposites are followed.
+    "TRY003",  # A short message where the error is raised reads better than a class for each.
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["PLR0913", "PLR0917", "PLR2004", "S101", "S105", "S106", "SLF001"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["custom_components", "tests"]
+
+[tool.mypy]
+strict = true
+files = ["custom_components", "tests"]
+# Home Assistant wants no `__init__.py` in `custom_components/`.
+explicit_package_bases = true
+warn_unreachable = true
+enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool"]
+
+[[tool.mypy.overrides]]
+module = "pytest_homeassistant.*"
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+asyncio_default_fixture_loop_scope = "function"
+# The plugin asks for respx to be left out, so that Home Assistant's httpx comes first.
+addopts = "--strict-markers -p no:respx"
+pythonpath = ["."]

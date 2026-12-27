@@ -1,0 +1,67 @@
+name: Checks
+
+on:
+  pull_request:
+  # A new Home Assistant can break something with no change here.
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+  # The release runs them on each change of main.
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  style-and-types:
+    name: Style and types
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --locked
+      - run: uv run ruff check
+      - run: uv run ruff format --check .
+      - run: uv run mypy
+
+  tests:
+    name: Tests on Home Assistant ${{ matrix.home-assistant }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - home-assistant: "2026.11"
+            command: uv run --locked pytest
+          - home-assistant: newest
+            command: uv run --isolated --no-project --with "pytest-homeassistant[bluetooth]" pytest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: ${{ matrix.command }}
+
+  home-assistant-rules:
+    name: Home Assistant's rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: home-assistant/actions/hassfest@master
+
+  marketplace-rules:
+    name: The Marketplace's rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: hacs/action@main
+        with:
+          category: integration
+          comment: "false"

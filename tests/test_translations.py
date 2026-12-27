@@ -1,0 +1,46 @@
+"""English and Polish have the same texts, and the page says what the form says."""
+
+import json
+from pathlib import Path
+from string import Formatter
+from typing import Any
+
+TRANSLATIONS = Path(__file__).parent.parent / "custom_components" / "nothomealone" / "translations"
+
+
+def texts(language: str) -> dict[str, str]:
+    """Give each text of a language by its path."""
+
+    def flatten(value: Any, path: str) -> dict[str, str]:
+        if isinstance(value, str):
+            return {path: value}
+        return {
+            key: text
+            for name, part in value.items()
+            for key, text in flatten(part, f"{path}.{name}" if path else name).items()
+        }
+
+    return flatten(json.loads((TRANSLATIONS / f"{language}.json").read_text()), "")
+
+
+def placeholders(text: str) -> set[str]:
+    """Name what goes in a text."""
+    return {name for _, name, _, _ in Formatter().parse(text) if name}
+
+
+def test_both_languages_have_the_same_texts() -> None:
+    """Each text is in both, with the same placeholders."""
+    english, polish = texts("en"), texts("pl")
+    assert english.keys() == polish.keys()
+    for path, text in english.items():
+        assert placeholders(text) == placeholders(polish[path]), path
+
+
+def test_the_page_says_the_same_as_the_form() -> None:
+    """What went wrong reads the same wherever it shows."""
+    for language in ("en", "pl"):
+        by_path = texts(language)
+        for path, text in by_path.items():
+            if path.startswith("exceptions."):
+                key = path.split(".")[1]
+                assert by_path[f"config.error.{key}"] == text

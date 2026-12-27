@@ -1,0 +1,181 @@
+"""The API of a NotHomeAlone server, as a connection uses it."""
+
+import asyncio
+import json
+from collections.abc import Callable
+from http import HTTPStatus
+from typing import Any
+
+from aiohttp import (
+    ClientConnectorCertificateError,
+    ClientError,
+    ClientResponse,
+    ClientSession,
+    ClientTimeout,
+    ClientWebSocketResponse,
+    ClientWSTimeout,
+    WSServerHandshakeError,
+)
+
+from .clock import ServerClock
+from .errors import (
+    CannotReachServerError,
+    CertificateNotTrustedError,
+    LiveEventsBlockedError,
+    NoNotHomeAloneServerError,
+    PermissionMissingError,
+    ServerTooOldError,
+    TokenRefusedError,
+    TooManyRequestsError,
+    UnexpectedAnswerError,
+)
+from .models import Member, Meta, ThisConnection, members_from_answer
+
+ANSWER_TIMEOUT_SECONDS = 10
+RETRY_AFTER_WHEN_NOT_SAID_SECONDS = 60
+
+_JSON = "application/json"
+_PROBLEM = "application/problem+json"
+# What a proxy answers for a server that is down or starting.
+_NOTHING_BEHIND_THE_PROXY = (
+    HTTPStatus.BAD_GATEWAY,
+    HTTPStatus.SERVICE_UNAVAILABLE,
+    HTTPStatus.GATEWAY_TIMEOUT,
+)
+
+
+class NotHomeAloneApi:
+    """Asks one server with one token.
+
+    Once the server refused the token, it isn't called again: every later call fails at once.
+    """
+
+    def __init__(
+        self,
+        session: ClientSession,
+        address: str,
+        token: str,
+        *,
+        on_token_refused: Callable[[], None] | None = None,
+    ) -> None:
+        """Take a tidied address, a token, and whom to tell when the token is refused."""
+        self.clock = ServerClock()
+        self._session = session
+        self._address = address
+        self._token = token
+        self._on_token_refused = on_token_refused
+        self._token_refused = False
+
+    async def meta(self) -> Meta:
+        """Ask what the server is, without sending the token."""
+        try:
+            return Meta.from_answer(await self._get("/api/meta", with_token=False))
+        except (UnexpectedAnswerError, PermissionMissingError) as error:
+            raise NoNotHomeAloneServerError("No NotHomeAlone server answers") from error
+
+    async def this_connection(self) -> ThisConnection:
+        """Ask whose token this is and what it may reach."""
+        try:
+            answer = await self._get("/api/v1/integrations/this-connection")
+        except UnexpectedAnswerError as error:
+            if error.problem != "not-found":
+                raise
+        else:
+            return ThisConnection.from_answer(answer)
+        raise ServerTooOldError((await self.meta()).release)
+
+    async def members(self) -> tuple[Member, ...]:
+        """Ask who is in the family."""
+        return members_from_answer(await self._get("/api/v1/integrations/members"))
+
+    async def open_live_events(self) -> ClientWebSocketResponse:
+        """Open the socket of the live events. Pings are left to whoever reads it."""
+        try:
+            async with asyncio.timeout(ANSWER_TIMEOUT_SECONDS):
+                return await self._session.ws_connect(
+                    f"{self._address}/api/v1/events",
+                    headers=self._authorization(),
+                    autoping=False,
+                    timeout=ClientWSTimeout(ws_close=2),
+                )
+        except WSServerHandshakeError as error:
+            status = error.status
+        except (ClientError, TimeoutError) as error:
+            raise CannotReachServerError("The live events can't be reached") from error
+        # Out of the `except`, as that error holds the request with the token in it.
+        if status == HTTPStatus.UNAUTHORIZED:
+            raise self.token_refused()
+        raise LiveEventsBlockedError(f"The live events didn't open ({status})")
+
+    def token_refused(self) -> TokenRefusedError:
+        """Stop calling the server and tell why, as an error to raise."""
+        if not self._token_refused:
+            self._token_refused = True
+            if self._on_token_refused is not None:
+                self._on_token_refused()
+        return TokenRefusedError("The server refused the token")
+
+    def _authorization(self) -> dict[str, str]:
+        # Anything else can't be in a header, and no token of the server has it.
+        if not self._token or not self._token.isascii() or not self._token.isprintable():
+            raise self.token_refused()
+        if self._token_refused:
+            raise TokenRefusedError("The server refused the token before")
+        return {"Authorization": f"Bearer {self._token}"}
+
+    async def _get(self, path: str, *, with_token: bool = True) -> Any:
+        headers = self._authorization() if with_token else {}
+        try:
+            async with self._session.get(
+                f"{self._address}{path}",
+                headers=headers,
+                allow_redirects=False,
+                timeout=ClientTimeout(total=ANSWER_TIMEOUT_SECONDS),
+            ) as response:
+                body = await response.read()
+        except ClientConnectorCertificateError as error:
+            raise CertificateNotTrustedError("The certificate isn't trusted") from error
+        except (ClientError, TimeoutError) as error:
+            raise CannotReachServerError("The server can't be reached") from error
+        return self._read(response, body, with_token=with_token)
+
+    def _read(self, response: ClientResponse, body: bytes, *, with_token: bool) -> Any:
+        """Read an answer, or raise what it says went wrong."""
+        status = response.status
+        answer = _json(body) if response.content_type in (_JSON, _PROBLEM) else None
+        if answer is not None:
+            self.clock.set_from(response.headers.get("Date"))
+        if status == HTTPStatus.OK and answer is not None:
+            return answer
+        problem = _problem_name(answer)
+        if status == HTTPStatus.UNAUTHORIZED and with_token:
+            raise self.token_refused()
+        if status == HTTPStatus.FORBIDDEN:
+            raise PermissionMissingError(problem)
+        if status == HTTPStatus.TOO_MANY_REQUESTS:
+            raise TooManyRequestsError(_retry_after(response))
+        if status in _NOTHING_BEHIND_THE_PROXY:
+            raise CannotReachServerError(f"The server isn't up ({status})")
+        raise UnexpectedAnswerError("Not an answer of the API", status=status, problem=problem)
+
+
+def _json(body: bytes) -> Any:
+    try:
+        return json.loads(body)
+    except ValueError:
+        return None
+
+
+def _problem_name(answer: Any) -> str | None:
+    """Give the last part of a problem's `type`, such as `not-found`."""
+    problem_type = answer.get("type") if isinstance(answer, dict) else None
+    if not isinstance(problem_type, str) or not problem_type.startswith("/problems/"):
+        return None
+    return problem_type.removeprefix("/problems/")
+
+
+def _retry_after(response: ClientResponse) -> float:
+    try:
+        return max(1.0, float(int(response.headers["Retry-After"])))
+    except KeyError, ValueError:
+        return RETRY_AFTER_WHEN_NOT_SAID_SECONDS

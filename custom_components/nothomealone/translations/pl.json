@@ -1,0 +1,84 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "Połącz NotHomeAlone",
+        "description": "W NotHomeAlone administrator otwiera Ustawienia › Integracje, wybiera Połącz aplikację i kopiuje adres oraz token.",
+        "data": {
+          "address": "Adres",
+          "token": "Token"
+        },
+        "data_description": {
+          "address": "Adres, pod którym Twoja rodzina otwiera NotHomeAlone, na przykład {address_example}. Adresu zaczynającego się od {insecure_scheme} używaj tylko w domu, bo każdy w sieci mógłby odczytać token.",
+          "token": "NotHomeAlone pokazuje go tylko raz, przy tworzeniu połączenia."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Nowy token dla {family}",
+        "description": "Serwer odrzucił token rodziny {family}. W NotHomeAlone administrator tworzy nowy w Ustawienia › Integracje. Wszystko inne zostaje bez zmian.",
+        "data": {
+          "token": "Token"
+        },
+        "data_description": {
+          "token": "NotHomeAlone pokazuje go tylko raz, przy tworzeniu."
+        }
+      },
+      "reconfigure": {
+        "title": "Inny adres dla {family}",
+        "description": "Urządzenia, nazwy, pulpity i automatyzacje zostają bez zmian.",
+        "data": {
+          "address": "Adres",
+          "token": "Token"
+        },
+        "data_description": {
+          "address": "Adres, pod którym Twoja rodzina otwiera NotHomeAlone, na przykład {address_example}. Adresu zaczynającego się od {insecure_scheme} używaj tylko w domu, bo każdy w sieci mógłby odczytać token.",
+          "token": "Zostaw puste, aby zachować obecny."
+        }
+      }
+    },
+    "error": {
+      "address_not_valid": "To nie jest adres. Adres wygląda tak: {address_example}.",
+      "cannot_reach_server": "Nie można połączyć się z serwerem {address}. Sprawdź adres i to, czy Home Assistant ma do niego dostęp.",
+      "certificate_not_trusted": "Home Assistant nie ufa certyfikatowi serwera {address}.",
+      "no_nothomealone_server": "Pod tym adresem nie ma serwera NotHomeAlone.",
+      "server_too_old": "Ten serwer ma NotHomeAlone {release}. Integracja wymaga wersji {oldest} lub nowszej.",
+      "token_refused": "Serwer odrzucił token. Skopiuj go jeszcze raz albo utwórz nowy w NotHomeAlone, w Ustawienia › Integracje.",
+      "live_events_blocked": "Serwer odpowiada, ale jego aktualizacje na żywo nie docierają. Jeśli stoi za serwerem proxy, zezwól w nim na połączenia WebSocket.",
+      "too_many_requests": "Serwer dostał zbyt wiele zapytań. Spróbuj ponownie za {minutes} min.",
+      "something_went_wrong": "Coś poszło nie tak. Szczegóły są w logu.",
+      "another_family": "Ten token należy do innej rodziny. Utwórz token na serwerze rodziny {family}."
+    },
+    "abort": {
+      "already_configured": "Ta rodzina jest już połączona.",
+      "reauth_successful": "Nowy token działa.",
+      "reconfigure_successful": "Nowy adres działa."
+    }
+  },
+  "exceptions": {
+    "cannot_reach_server": {
+      "message": "Nie można połączyć się z serwerem {address}. Sprawdź adres i to, czy Home Assistant ma do niego dostęp."
+    },
+    "certificate_not_trusted": {
+      "message": "Home Assistant nie ufa certyfikatowi serwera {address}."
+    },
+    "no_nothomealone_server": {
+      "message": "Pod tym adresem nie ma serwera NotHomeAlone."
+    },
+    "server_too_old": {
+      "message": "Ten serwer ma NotHomeAlone {release}. Integracja wymaga wersji {oldest} lub nowszej."
+    },
+    "token_refused": {
+      "message": "Serwer odrzucił token. Skopiuj go jeszcze raz albo utwórz nowy w NotHomeAlone, w Ustawienia › Integracje."
+    },
+    "live_events_blocked": {
+      "message": "Serwer odpowiada, ale jego aktualizacje na żywo nie docierają. Jeśli stoi za serwerem proxy, zezwól w nim na połączenia WebSocket."
+    },
+    "too_many_requests": {
+      "message": "Serwer dostał zbyt wiele zapytań. Spróbuj ponownie za {minutes} min."
+    },
+    "something_went_wrong": {
+      "message": "Coś poszło nie tak. Szczegóły są w logu."
+    }
+  }
+}

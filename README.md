@@ -1,0 +1,61 @@
+# NotHomeAlone for Home Assistant
+
+Connects [Home Assistant](https://www.home-assistant.io) to NotHomeAlone, a
+self-hosted family hub. What it does and why is in the [docs](docs/README.md).
+
+Version 0.1.0 connects a family, and each member is a device. The calendar, the
+shopping lists, the tasks and automations come next ([build plan](docs/build-plan.md)).
+
+It needs **Home Assistant 2026.11.0** and **NotHomeAlone 1.9.0**, or later.
+
+## Connect
+
+1. In Home Assistant's Marketplace, choose **Add from link** and give
+   `przemczan/not-home-alone-home-assistant`. Restart Home Assistant after the
+   install.
+2. In NotHomeAlone, an admin opens **Settings › Integrations**, presses **Connect an
+   app** and copies the address and the token.
+3. In Home Assistant, open **Settings › Devices & services › Add integration ›
+   NotHomeAlone**, and paste both.
+
+What each message means is in [connecting](docs/connecting.md#messages).
+
+## Work on it
+
+You need [uv](https://docs.astral.sh/uv/). It gets Python by itself.
+
+| To | Run |
+|---|---|
+| Install | `uv sync --locked` |
+| Check the style | `uv run ruff check` |
+| Check the format | `uv run ruff format --check .` |
+| Put both right | `uv run ruff check --fix`, then `uv run ruff format .` |
+| Check the types | `uv run mypy` |
+| Test on Home Assistant 2026.11 | `uv run pytest` |
+| Test on the newest Home Assistant | `uv run --isolated --no-project --with "pytest-homeassistant[bluetooth]" pytest` |
+
+GitHub runs the same, and Home Assistant's and the Marketplace's own checks
+([more](docs/checks-and-releases.md)).
+
+### Run it in Home Assistant
+
+```sh
+mkdir -p config
+ln -s "$PWD/custom_components" config/custom_components
+echo "frontend:" > config/configuration.yaml
+uv run hass -c config
+```
+
+Home Assistant answers at <http://localhost:8123>, and git ignores `config/`. Restart
+it after each change. The first start installs what Home Assistant needs into `.venv`,
+and `uv sync --locked` takes that out again. How to run a NotHomeAlone server next to
+it is in [checks and releases](docs/checks-and-releases.md#against-a-real-home-assistant-and-server).
+
+## Release
+
+A new version in `manifest.json` with its part in the [changelog](CHANGELOG.md) makes
+a release once it is on `main` ([how](docs/checks-and-releases.md#making-a-release)).
+
+## Licence
+
+[AGPL-3.0](LICENSE)

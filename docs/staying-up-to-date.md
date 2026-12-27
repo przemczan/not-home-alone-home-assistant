@@ -50,12 +50,14 @@ was off goes too. A failed read never removes anything.
 
 ## A lost connection
 
-1. The socket is tried again at once. If that works, nothing shows.
+1. A socket whose subscription held for at least 10 seconds is tried again at once.
+   If that works, nothing shows.
 2. If it doesn't, **every entity becomes unavailable**. It never keeps showing the
    last known state.
 3. It is tried again after 0.25, 0.5, 1, 2, 4 and then every 10 seconds, each with
    some chance added so that not every client comes at once. A subscription that
-   works starts the waits over.
+   held for 10 seconds starts the waits over, so a server that closes each socket
+   right after it opens isn't asked without a pause.
 4. It asks for what it missed, with the `streamId` and last `sequence` it had. The
    server's `catchUp` says what comes:
 
@@ -70,9 +72,18 @@ was off goes too. A failed read never removes anything.
    automations: the event entity is written as available first, and the event after
    it, as Event received
    [skips a change from unavailable](research/home-assistant.md#event-entity).
+   The same goes for an event that comes while a regular refresh has failed.
 
 The server pings every 30 seconds. A socket that hears nothing for 75 seconds is
 taken as lost.
+
+**On a quiet day** the integration subscribes again on the open socket every 10
+minutes, only to learn the `sequence` now. The `sequence` also counts events this
+connection never gets, and the server can replay 30 minutes, so an old one would end
+in `refetch-all`. Nothing is read again for it.
+
+**A permission given or taken away** sends a new subscription, and everything is read
+again, as nothing told what changed in the new part before.
 
 **A server restart** starts a new stream, so it always ends in `refetch-all`.
 Nothing missed starts an automation from an event entity. That is accepted

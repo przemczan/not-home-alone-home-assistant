@@ -1,0 +1,84 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "Connect NotHomeAlone",
+        "description": "In NotHomeAlone, an admin opens Settings › Integrations, presses Connect an app and copies the address and the token.",
+        "data": {
+          "address": "Address",
+          "token": "Token"
+        },
+        "data_description": {
+          "address": "Where your family opens NotHomeAlone, such as {address_example}. Use an address that starts with {insecure_scheme} at home only, as anyone on the network could read the token.",
+          "token": "NotHomeAlone shows it only once, when the connection is made."
+        }
+      },
+      "reauth_confirm": {
+        "title": "New token for {family}",
+        "description": "The server refused the token of {family}. In NotHomeAlone, an admin makes a new one in Settings › Integrations. Everything else stays as it is.",
+        "data": {
+          "token": "Token"
+        },
+        "data_description": {
+          "token": "NotHomeAlone shows it only once, when it is made."
+        }
+      },
+      "reconfigure": {
+        "title": "Another address for {family}",
+        "description": "Devices, names, dashboards and automations stay as they are.",
+        "data": {
+          "address": "Address",
+          "token": "Token"
+        },
+        "data_description": {
+          "address": "Where your family opens NotHomeAlone, such as {address_example}. Use an address that starts with {insecure_scheme} at home only, as anyone on the network could read the token.",
+          "token": "Leave it empty to keep the one there is."
+        }
+      }
+    },
+    "error": {
+      "address_not_valid": "This isn't an address. It looks like {address_example}.",
+      "cannot_reach_server": "Can't reach the server at {address}. Check the address, and that Home Assistant can reach it.",
+      "certificate_not_trusted": "Home Assistant doesn't trust the certificate of {address}.",
+      "no_nothomealone_server": "There is no NotHomeAlone server at this address.",
+      "server_too_old": "This server has NotHomeAlone {release}. The integration needs {oldest} or later.",
+      "token_refused": "The server refused the token. Copy it again, or make a new one in NotHomeAlone's Settings › Integrations.",
+      "live_events_blocked": "The server answers, but its live updates don't get through. If it is behind a proxy, let the proxy pass WebSocket connections.",
+      "too_many_requests": "The server got too many requests. Try again in {minutes} minutes.",
+      "something_went_wrong": "Something went wrong. The log has the details.",
+      "another_family": "This token belongs to another family. Make one on the server of {family}."
+    },
+    "abort": {
+      "already_configured": "This family is already connected.",
+      "reauth_successful": "The new token works.",
+      "reconfigure_successful": "The new address works."
+    }
+  },
+  "exceptions": {
+    "cannot_reach_server": {
+      "message": "Can't reach the server at {address}. Check the address, and that Home Assistant can reach it."
+    },
+    "certificate_not_trusted": {
+      "message": "Home Assistant doesn't trust the certificate of {address}."
+    },
+    "no_nothomealone_server": {
+      "message": "There is no NotHomeAlone server at this address."
+    },
+    "server_too_old": {
+      "message": "This server has NotHomeAlone {release}. The integration needs {oldest} or later."
+    },
+    "token_refused": {
+      "message": "The server refused the token. Copy it again, or make a new one in NotHomeAlone's Settings › Integrations."
+    },
+    "live_events_blocked": {
+      "message": "The server answers, but its live updates don't get through. If it is behind a proxy, let the proxy pass WebSocket connections."
+    },
+    "too_many_requests": {
+      "message": "The server got too many requests. Try again in {minutes} minutes."
+    },
+    "something_went_wrong": {
+      "message": "Something went wrong. The log has the details."
+    }
+  }
+}

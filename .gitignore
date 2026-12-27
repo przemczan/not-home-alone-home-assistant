@@ -1,0 +1,13 @@
+# Python and its tools
+__pycache__/
+.venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# A Home Assistant run from this checkout (README.md)
+/config/
+
+# The Office
+/.office/
+/.scratch/

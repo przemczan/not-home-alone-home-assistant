@@ -1,0 +1,62 @@
+# docs/checks-and-releases.md#making-a-release
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    name: Checks
+    uses: ./.github/workflows/checks.yml
+
+  release:
+    name: Release a new version
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Make the tag and the release, if the manifest's version has none
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version=$(jq --exit-status --raw-output .version custom_components/nothomealone/manifest.json)
+
+          releases=$(gh release list --limit 1000 --json tagName --jq '.[].tagName')
+          if grep --quiet --line-regexp --fixed-strings "$version" <<< "$releases"; then
+            echo "Version $version is released already."
+            exit 0
+          fi
+
+          # The release would take a tag that exists, whatever commit it is on.
+          tags=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$version" --jq '.[].ref')
+          if grep --quiet --line-regexp --fixed-strings "refs/tags/$version" <<< "$tags"; then
+            echo "::error::The tag $version exists without a release. Delete it, or raise the version."
+            exit 1
+          fi
+
+          awk -v heading="## $version" '
+            /^## / { in_part = ($0 == heading); next }
+            in_part
+          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          if ! grep --quiet '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
+            echo "::error::CHANGELOG.md has no part for $version."
+            exit 1
+          fi
+
+          gh release create "$version" --target "$GITHUB_SHA" --title "$version" \
+            --notes-file "$RUNNER_TEMP/notes.md"

@@ -19,13 +19,16 @@ Run with uv, on a computer and on GitHub alike:
 | Types | mypy, strict |
 | The `server/` boundary | A test that fails when a file there imports `homeassistant` |
 | English and Polish have the same texts | A test |
+| The changelog has a part for the manifest's version | A test |
 | Behaviour | pytest with [`pytest-homeassistant`](research/home-assistant.md#tests) |
 | Home Assistant's rules | hassfest, on GitHub only |
 | The Marketplace's rules | the HACS action, on GitHub only |
 
 - **Two versions of Home Assistant.** The locked set-up has 2026.11.0, the oldest
   supported. One command in the README runs the same tests on the newest. The test
-  plugin's version is always exactly Home Assistant's, so both change together.
+  plugin's version is always exactly Home Assistant's, so both change together. It
+  is installed with its `bluetooth` extra, as its fixtures patch those libraries in
+  every test.
 - **A fake server** in the tests speaks the real API and socket. Its answers follow
   the shapes in NotHomeAlone's `packages/contracts`. It can restart, lose a socket,
   answer late or with an error, and have a clock that is off.
@@ -43,14 +46,13 @@ With a made-up family, never the family's own server:
    admin. The server's `tools/load` can fill in a family.
 3. In Settings › Integrations, make a connection and copy its token. The server's
    `home-assistant-check` tells whether the connection itself works.
-4. **Home Assistant**, from this checkout: `uv run hass -c <a folder>`, with
-   `custom_components` there linking to this repository's. Restart it after each
-   change.
+4. **Home Assistant**, from this checkout, as the
+   [README](../README.md#run-it-in-home-assistant) says.
 5. Add NotHomeAlone with `http://localhost:8470` and the token.
 
-These steps were put together from both projects' docs and **weren't run yet**. The
-first Task to use them corrects them. Home or away also needs positions from a
-phone, or a script that sends them.
+Step 4 was run with the tests' fake server. Steps 1 to 3 were put together from
+NotHomeAlone's docs and **weren't run yet**. The first Task to use them corrects
+them. Home or away also needs positions from a phone, or a script that sends them.
 
 Installing from the Marketplace needs a GitHub account connected in Home Assistant,
 so only the user can try that.
@@ -71,7 +73,8 @@ A workflow runs on each change of `main`:
 
 1. It runs every check above on that commit.
 2. Only when they passed, a second job looks at the manifest's version. If a
-   release with it exists, it stops and leaves that one alone.
+   release with it exists, it stops and leaves that one alone. A tag with it but no
+   release makes it fail, as the release would be on that tag's commit.
 3. Otherwise it makes the tag and the release on that commit. The notes are that
    version's part of `CHANGELOG.md`; with none, it fails.
 
