@@ -55,6 +55,18 @@
       "reconfigure_successful": "Nowy adres działa."
     }
   },
+  "entity": {
+    "calendar": {
+      "calendar": {
+        "name": "Kalendarz"
+      }
+    },
+    "todo": {
+      "open_tasks": {
+        "name": "Zadania do zrobienia"
+      }
+    }
+  },
   "exceptions": {
     "cannot_reach_server": {
       "message": "Nie można połączyć się z serwerem {address}. Sprawdź adres i to, czy Home Assistant ma do niego dostęp."

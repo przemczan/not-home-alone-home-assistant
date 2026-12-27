@@ -37,7 +37,8 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["PLR0913", "PLR0917", "PLR2004", "S101", "S105", "S106", "SLF001"]
+# A test asks for a fixture by its name, also when it only needs it to be there.
+"tests/**" = ["ARG001", "PLR0913", "PLR0917", "PLR2004", "S101", "S105", "S106", "SLF001"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["custom_components", "tests"]

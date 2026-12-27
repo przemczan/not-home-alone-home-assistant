@@ -13,6 +13,7 @@ from homeassistant.loader import async_get_integration
 
 from .const import DOMAIN
 from .coordinator import NotHomeAloneConfigEntry
+from .shared_module import SharedModule
 
 
 async def async_get_config_entry_diagnostics(
@@ -31,7 +32,16 @@ async def async_get_config_entry_diagnostics(
             "modules": sorted(connection.modules),
             "abilities": asdict(connection.abilities),
         },
-        "counts": {"members": len(coordinator.data.members)},
+        "counts": {
+            "members": len(coordinator.data.members),
+            "calendar": _count(coordinator.calendar),
+            "shopping_lists": _count(coordinator.shopping_lists),
+            "open_tasks": _count(coordinator.open_tasks),
+        },
+        "modules_available": {
+            str(module.module): module.available
+            for module in (coordinator.calendar, coordinator.shopping_lists, coordinator.open_tasks)
+        },
         "live_events": {
             "subscribed": coordinator.live_events.subscribed,
             "last_catch_up": coordinator.last_catch_up,
@@ -41,6 +51,10 @@ async def async_get_config_entry_diagnostics(
         "last_refresh": _iso(coordinator.last_update_success_time),
         "last_time_everything_was_read_again": _iso(coordinator.last_refetch_time),
     }
+
+
+def _count(module: SharedModule[Any]) -> int | None:
+    return None if module.content is None else len(module.content)
 
 
 def _iso(moment: datetime | None) -> str | None:

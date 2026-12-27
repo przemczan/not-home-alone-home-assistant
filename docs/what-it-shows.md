@@ -47,7 +47,8 @@ From `/api/v1/shopping-list/lists` and `/lists/:listId`.
   automations stays.
 - **Item:** the name, with the amount after it when there is one: "Milk (2 l)",
   "Eggs (10 pieces)", "Bread (2)". The units use NotHomeAlone's own words, taken
-  from its translations, with Polish plurals.
+  from its translations, with Polish plurals. One of something without a unit shows
+  no amount, and a unit the integration doesn't know leaves the number alone.
 - `note` is the description. An item with `boughtAt` is done, with that time.
 - The order is the server's: to buy by category, then bought.
 
@@ -59,6 +60,7 @@ From `/api/v1/tasks?view=all`, shared tasks only.
   Parent, so it counts, and its text says so. `done` isn't in the answer.
 - **Item:** the title, then who it is given to: "Take out the bins (Ola)", "Take
   out the bins (Ola, waiting for approval)". One for anyone has only the title.
+  Someone who left the family isn't named.
 - `description` is the description.
 - **Due:** `dueDate` alone is a date. With `dueTime` it is a time in **Home
   Assistant's time zone**. The server's is the family's, which no answer gives

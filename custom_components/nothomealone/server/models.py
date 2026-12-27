@@ -1,29 +1,18 @@
 """What the server answers, typed.
 
 The shapes are those of NotHomeAlone's `packages/contracts/src`: `platform.ts`, `integrations.ts`
-and `live-updates/`. Fields that aren't known are left alone, so a newer server can add some.
+and `live-updates/`. What a module holds is in a file of its own. Fields that aren't known
+are left alone, so a newer server can add some.
 """
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 from enum import StrEnum
 from typing import Any, Self
 
+from .answers import field, moment, optional
 from .errors import UnexpectedAnswerError
-
-
-def _field[FieldT](answer: Any, name: str, kind: type[FieldT]) -> FieldT:
-    """Read a field that must be there and of a kind."""
-    value = answer.get(name) if isinstance(answer, Mapping) else None
-    # JSON's true and false are ints in Python, which no field of the server means.
-    if not isinstance(value, kind) or (isinstance(value, bool) and kind is not bool):
-        raise UnexpectedAnswerError(f"The answer has no usable {name}")
-    return value
-
-
-def _optional_text(answer: Mapping[str, Any], name: str) -> str | None:
-    return None if answer.get(name) is None else _field(answer, name, str)
 
 
 class Module(StrEnum):
@@ -43,8 +32,8 @@ class Meta:
     @classmethod
     def from_answer(cls, answer: Any) -> Self:
         """Read `GET /api/meta`."""
-        _field(answer, "apiVersions", list)
-        return cls(release=_field(answer, "release", str))
+        field(answer, "apiVersions", list)
+        return cls(release=field(answer, "release", str))
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,9 +48,9 @@ class Abilities:
     def from_answer(cls, answer: Any) -> Self:
         """Read the `abilities` of a connection."""
         return cls(
-            send_notifications=_field(answer, "sendNotifications", bool),
-            create_tasks=_field(answer, "createTasks", bool),
-            know_who_is_home=_field(answer, "knowWhoIsHome", bool),
+            send_notifications=field(answer, "sendNotifications", bool),
+            create_tasks=field(answer, "createTasks", bool),
+            know_who_is_home=field(answer, "knowWhoIsHome", bool),
         )
 
 
@@ -79,14 +68,14 @@ class ThisConnection:
     def from_answer(cls, answer: Any) -> Self:
         """Read `GET /api/v1/integrations/this-connection`."""
         viewed = {
-            _field(module, "key", str)
-            for module in _field(answer, "modules", list)
-            if _field(module, "permission", str) != "none"
+            field(module, "key", str)
+            for module in field(answer, "modules", list)
+            if field(module, "permission", str) != "none"
         }
         return cls(
-            family_id=_field(answer, "familyId", str),
-            family_name=_optional_text(answer, "familyName"),
-            server_version=_field(answer, "version", str),
+            family_id=field(answer, "familyId", str),
+            family_name=optional(answer, "familyName", str),
+            server_version=field(answer, "version", str),
             modules=frozenset(module for module in Module if module in viewed),
             abilities=Abilities.from_answer(answer.get("abilities")),
         )
@@ -102,12 +91,12 @@ class Member:
     @classmethod
     def from_answer(cls, answer: Any) -> Self:
         """Read one of the members of `GET /api/v1/integrations/members`."""
-        return cls(id=_field(answer, "id", str), display_name=_field(answer, "displayName", str))
+        return cls(id=field(answer, "id", str), display_name=field(answer, "displayName", str))
 
 
 def members_from_answer(answer: Any) -> tuple[Member, ...]:
     """Read `GET /api/v1/integrations/members`."""
-    return tuple(Member.from_answer(member) for member in _field(answer, "members", list))
+    return tuple(Member.from_answer(member) for member in field(answer, "members", list))
 
 
 class CatchUp(StrEnum):
@@ -129,14 +118,14 @@ class Subscribed:
     @classmethod
     def from_answer(cls, answer: Any) -> Self:
         """Read a `subscribed` message."""
-        catch_up = _field(answer, "catchUp", str)
+        catch_up = field(answer, "catchUp", str)
         try:
             known_catch_up = CatchUp(catch_up)
         except ValueError:
             raise UnexpectedAnswerError("The answer has no usable catchUp") from None
         return cls(
-            stream_id=_field(answer, "streamId", str),
-            sequence=_field(answer, "sequence", int),
+            stream_id=field(answer, "streamId", str),
+            sequence=field(answer, "sequence", int),
             catch_up=known_catch_up,
         )
 
@@ -153,17 +142,11 @@ class LiveEvent:
     @classmethod
     def from_answer(cls, answer: Any) -> Self:
         """Read the `event` of an `event` message."""
-        event_type = _field(answer, "type", str)
-        try:
-            occurred_at = datetime.fromisoformat(_field(answer, "occurredAt", str))
-        except ValueError:
-            raise UnexpectedAnswerError("The answer has no usable occurredAt") from None
-        if occurred_at.tzinfo is None:
-            occurred_at = occurred_at.replace(tzinfo=UTC)
+        event_type = field(answer, "type", str)
         return cls(
             type=event_type,
-            occurred_at=occurred_at,
-            sequence=None if answer.get("sequence") is None else _field(answer, "sequence", int),
+            occurred_at=moment(answer, "occurredAt"),
+            sequence=optional(answer, "sequence", int),
             ids={
                 name: value
                 for name, value in answer.items()

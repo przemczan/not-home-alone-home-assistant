@@ -31,8 +31,8 @@ Subscribed to: `calendar.event-created`, `-changed`, `-deleted`, `-shown`;
 - A type the integration doesn't know is ignored.
 - Reads that fail for another reason than the ones in
   [connecting](connecting.md#what-it-may-reach) make only that part unavailable,
-  and are tried again at the next event or refresh. A 429 waits as `Retry-After`
-  says.
+  and are tried again at the next event or 5-minute refresh. The log says it once,
+  and once when it works again. A 429 waits as `Retry-After` says.
 
 ## The regular refresh
 

@@ -55,6 +55,18 @@
       "reconfigure_successful": "The new address works."
     }
   },
+  "entity": {
+    "calendar": {
+      "calendar": {
+        "name": "Calendar"
+      }
+    },
+    "todo": {
+      "open_tasks": {
+        "name": "Open tasks"
+      }
+    }
+  },
   "exceptions": {
     "cannot_reach_server": {
       "message": "Can't reach the server at {address}. Check the address, and that Home Assistant can reach it."

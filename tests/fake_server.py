@@ -1,17 +1,18 @@
 """A NotHomeAlone server for the tests, with the real API and socket on a real port.
 
 Its answers follow NotHomeAlone's `packages/contracts/src`: `platform.ts`, `integrations.ts`,
-`problem.ts` and `live-updates/`. Its handling of a subscription follows the server's
-`live-updates/event-stream.ts` and `replay-buffer.ts`.
+`problem.ts`, `live-updates/` and the `routes.ts` of each module. Its handling of
+a subscription follows the server's `live-updates/event-stream.ts` and `replay-buffer.ts`.
 """
 
 import asyncio
 import json
 from collections import Counter
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from email.utils import format_datetime
 from typing import Any
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 from aiohttp import WSMsgType, web
 
@@ -35,6 +36,12 @@ class FakeServer:
         self.members = {ANNA: "Anna", OLEK: "Olek"}
         self.modules = {"calendar": "view", "shopping-list": "view", "tasks": "view"}
         self.abilities = {"sendNotifications": True, "createTasks": True, "knowWhoIsHome": True}
+        self.modules_switched_off: set[str] = set()
+        # What the modules hold, as the API answers it. A list's items are by the list's id.
+        self.occurrences: list[dict[str, Any]] = []
+        self.shopping_lists: list[dict[str, Any]] = []
+        self.shopping_items: dict[str, list[dict[str, Any]]] = {}
+        self.tasks: list[dict[str, Any]] = []
         # How far its clock is from this computer's.
         self.clock_ahead = timedelta()
         # What it answers instead, by path. A path that isn't there yet makes an older server.
@@ -46,6 +53,7 @@ class FakeServer:
 
         self.requests: Counter[str] = Counter()
         self.requests_with_token: Counter[str] = Counter()
+        self.occurrence_queries: list[dict[str, str]] = []
         self.subscriptions: list[dict[str, Any]] = []
 
         self._stream_id = str(uuid4())
@@ -80,6 +88,10 @@ class FakeServer:
         app.router.add_get("/api/meta", self._meta)
         app.router.add_get("/api/v1/integrations/this-connection", self._this_connection)
         app.router.add_get("/api/v1/integrations/members", self._members)
+        app.router.add_get("/api/v1/calendar/occurrences", self._occurrences)
+        app.router.add_get("/api/v1/shopping-list/lists", self._shopping_lists)
+        app.router.add_get("/api/v1/shopping-list/lists/{list_id}", self._shopping_list)
+        app.router.add_get("/api/v1/tasks", self._tasks)
         app.router.add_get("/api/v1/events", self._live_events)
         self._runner = web.AppRunner(app, shutdown_timeout=0.1)
         await self._runner.setup()
@@ -139,8 +151,9 @@ class FakeServer:
             await socket.ping()
 
     async def _answer(
-        self, request: web.Request, answer: Any, *, public: bool = False
+        self, request: web.Request, answer: Any, *, public: bool = False, module: str | None = None
     ) -> web.Response:
+        """Answer, or say that something isn't there when the answer is None."""
         path = request.path
         self.requests[path] += 1
         if "Authorization" in request.headers:
@@ -154,6 +167,12 @@ class FakeServer:
             )
         if not public and not self._lets_in(request):
             return problem(401, "sign-in-required", headers)
+        if module is not None and self.modules.get(module, "none") == "none":
+            return problem(403, "module-permission-too-low", headers)
+        if module in self.modules_switched_off:
+            return problem(404, "module-switched-off", headers)
+        if answer is None:
+            return problem(404, "not-found", headers)
         return web.json_response(answer, headers=headers)
 
     def _lets_in(self, request: web.Request) -> bool:
@@ -186,6 +205,42 @@ class FakeServer:
             for member_id, name in self.members.items()
         ]
         return await self._answer(request, {"members": members})
+
+    async def _occurrences(self, request: web.Request) -> web.Response:
+        query = dict(request.query)
+        assert query.keys() == {"from", "to", "timeZone"}
+        self.occurrence_queries.append(query)
+        first_day, last_day = (date.fromisoformat(query[name]) for name in ("from", "to"))
+        assert timedelta() <= last_day - first_day < timedelta(days=400)
+        zone = ZoneInfo(query["timeZone"])
+        found = [
+            occurrence
+            for occurrence in self.occurrences
+            if _day(occurrence, "start", zone) <= last_day
+            and _day(occurrence, "end", zone) >= first_day
+        ]
+        return await self._answer(request, {"occurrences": found}, module="calendar")
+
+    async def _shopping_lists(self, request: web.Request) -> web.Response:
+        return await self._answer(request, {"lists": self.shopping_lists}, module="shopping-list")
+
+    async def _shopping_list(self, request: web.Request) -> web.Response:
+        list_id = request.match_info["list_id"]
+        answer = next(
+            (
+                {"list": shopping_list, "items": self.shopping_items.get(list_id, [])}
+                for shopping_list in self.shopping_lists
+                if shopping_list["id"] == list_id
+            ),
+            None,
+        )
+        return await self._answer(request, answer, module="shopping-list")
+
+    async def _tasks(self, request: web.Request) -> web.Response:
+        assert dict(request.query) == {"view": "all"}
+        return await self._answer(
+            request, {"tasks": self.tasks, "nextCursor": None}, module="tasks"
+        )
 
     async def _live_events(self, request: web.Request) -> web.StreamResponse:
         if not self.sockets_get_through:
@@ -229,6 +284,13 @@ class FakeServer:
         for event in missed:
             if event["type"] in message["events"]:
                 await socket.send_json({"type": "event", "event": event})
+
+
+def _day(occurrence: dict[str, Any], edge: str, zone: ZoneInfo) -> date:
+    """Tell on which day of a zone an occurrence starts or ends."""
+    if occurrence["allDay"]:
+        return date.fromisoformat(occurrence[edge])
+    return datetime.fromisoformat(occurrence[f"{edge}sAt"]).astimezone(zone).date()
 
 
 def problem(status: int, name: str, headers: dict[str, str] | None = None) -> web.Response:

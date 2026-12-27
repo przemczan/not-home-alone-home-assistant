@@ -2,14 +2,16 @@
 
 import logging
 from collections.abc import AsyncGenerator, Iterator
+from datetime import timedelta
 
 import pytest
 from homeassistant.const import CONF_ADDRESS, CONF_TOKEN
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant.common import MockConfigEntry
 
+from custom_components.nothomealone import shared_module
 from custom_components.nothomealone.const import DOMAIN
-from custom_components.nothomealone.server import waits
+from custom_components.nothomealone.server import live_events, waits
 
 from .fake_server import FAMILY_ID, TOKEN, FakeServer
 from .helpers import eventually
@@ -23,6 +25,13 @@ def _set_up_home_assistant(enable_custom_integrations: None, socket_enabled: Non
 @pytest.fixture(autouse=True)
 def _quick_waits(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(waits, "WAITS_SECONDS", (0.02,))
+    monkeypatch.setattr(shared_module, "WAIT_FOR_MORE_EVENTS_SECONDS", 0.05)
+
+
+@pytest.fixture
+def never_silent(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep the socket when a test moves the time on, as that ends asyncio's own waits too."""
+    monkeypatch.setattr(live_events, "SILENCE_SECONDS", timedelta(days=9).total_seconds())
 
 
 @pytest.fixture(autouse=True)

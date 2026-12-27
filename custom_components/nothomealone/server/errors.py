@@ -46,6 +46,10 @@ class PermissionMissingError(ServerError):
         self.problem = problem
 
 
+class ModuleSwitchedOffError(ServerError):
+    """The family switched the module off, which `this-connection` doesn't tell."""
+
+
 class TooManyRequestsError(ServerError):
     """The connection asked too often."""
 

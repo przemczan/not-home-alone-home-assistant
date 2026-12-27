@@ -2,9 +2,11 @@
 
 import asyncio
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
+from datetime import date, timedelta
 from http import HTTPStatus
 from typing import Any
+from urllib.parse import quote
 
 from aiohttp import (
     ClientConnectorCertificateError,
@@ -17,11 +19,13 @@ from aiohttp import (
     WSServerHandshakeError,
 )
 
+from .calendar import MOST_DAYS_AT_ONCE, Occurrence, occurrences_from_answer
 from .clock import ServerClock
 from .errors import (
     CannotReachServerError,
     CertificateNotTrustedError,
     LiveEventsBlockedError,
+    ModuleSwitchedOffError,
     NoNotHomeAloneServerError,
     PermissionMissingError,
     ServerTooOldError,
@@ -30,6 +34,8 @@ from .errors import (
     UnexpectedAnswerError,
 )
 from .models import Member, Meta, ThisConnection, members_from_answer
+from .shopping_list import ShoppingList, ShoppingListDetails, shopping_lists_from_answer
+from .tasks import Task, tasks_from_answer
 
 ANSWER_TIMEOUT_SECONDS = 10
 RETRY_AFTER_WHEN_NOT_SAID_SECONDS = 60
@@ -88,6 +94,44 @@ class NotHomeAloneApi:
         """Ask who is in the family."""
         return members_from_answer(await self._get("/api/v1/integrations/members"))
 
+    async def occurrences(
+        self, first_day: date, last_day: date, time_zone: str
+    ) -> tuple[Occurrence, ...]:
+        """Ask what is in the calendar from one day to another, both included.
+
+        The days are those of the time zone. A period longer than one request may ask for is read
+        in parts, and what goes on over two parts comes once.
+        """
+        found: dict[Occurrence, None] = {}
+        start = first_day
+        while start <= last_day:
+            end = min(last_day, start + timedelta(days=MOST_DAYS_AT_ONCE - 1))
+            answer = await self._get(
+                "/api/v1/calendar/occurrences",
+                query={"from": start.isoformat(), "to": end.isoformat(), "timeZone": time_zone},
+            )
+            found |= dict.fromkeys(occurrences_from_answer(answer))
+            start = end + timedelta(days=1)
+        return tuple(found)
+
+    async def shopping_lists(self) -> tuple[ShoppingList, ...]:
+        """Ask for the shared lists, archived ones included."""
+        return shopping_lists_from_answer(await self._get("/api/v1/shopping-list/lists"))
+
+    async def shopping_list(self, list_id: str) -> ShoppingListDetails | None:
+        """Ask for a list with its items, or None when it is gone."""
+        try:
+            answer = await self._get(f"/api/v1/shopping-list/lists/{quote(list_id, safe='')}")
+        except UnexpectedAnswerError as error:
+            if error.problem == "not-found":
+                return None
+            raise
+        return ShoppingListDetails.from_answer(answer)
+
+    async def open_tasks(self) -> tuple[Task, ...]:
+        """Ask for the shared tasks that are open or wait for approval."""
+        return tasks_from_answer(await self._get("/api/v1/tasks", query={"view": "all"}))
+
     async def open_live_events(self) -> ClientWebSocketResponse:
         """Open the socket of the live events. Pings are left to whoever reads it."""
         try:
@@ -123,11 +167,14 @@ class NotHomeAloneApi:
             raise TokenRefusedError("The server refused the token before")
         return {"Authorization": f"Bearer {self._token}"}
 
-    async def _get(self, path: str, *, with_token: bool = True) -> Any:
+    async def _get(
+        self, path: str, *, query: Mapping[str, str] | None = None, with_token: bool = True
+    ) -> Any:
         headers = self._authorization() if with_token else {}
         try:
             async with self._session.get(
                 f"{self._address}{path}",
+                params=query,
                 headers=headers,
                 allow_redirects=False,
                 timeout=ClientTimeout(total=ANSWER_TIMEOUT_SECONDS),
@@ -152,6 +199,8 @@ class NotHomeAloneApi:
             raise self.token_refused()
         if status == HTTPStatus.FORBIDDEN:
             raise PermissionMissingError(problem)
+        if problem == "module-switched-off":
+            raise ModuleSwitchedOffError("The family switched the module off")
         if status == HTTPStatus.TOO_MANY_REQUESTS:
             raise TooManyRequestsError(_retry_after(response))
         if status in _NOTHING_BEHIND_THE_PROXY:

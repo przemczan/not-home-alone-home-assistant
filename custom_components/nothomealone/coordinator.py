@@ -30,6 +30,7 @@ from .server.event_types import event_types_for
 from .server.live_events import LiveEvents
 from .server.models import CatchUp, LiveEvent, Member, ThisConnection
 from .server.waits import GrowingWaits
+from .shared_modules import SharedCalendar, SharedOpenTasks, SharedShoppingLists
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -52,6 +53,7 @@ class FamilyCoordinator(TimestampDataUpdateCoordinator[Family]):
     - `data` says what the connection may reach. `async_add_listener` tells when that, the members
       or `available` changed. A part whose read is refused for a missing permission calls
       `async_request_refresh`.
+    - `calendar`, `shopping_lists` and `open_tasks` hold what is shown of the modules.
     - `async_subscribe_events` and `async_subscribe_refetch` tell what happens on the server.
     """
 
@@ -82,6 +84,9 @@ class FamilyCoordinator(TimestampDataUpdateCoordinator[Family]):
         self._event_subscribers: dict[object, tuple[frozenset[str], Callable[[LiveEvent], None]]]
         self._event_subscribers = {}
         self._refetch_subscribers: dict[object, Callable[[], Awaitable[None]]] = {}
+        self.calendar = SharedCalendar(self)
+        self.shopping_lists = SharedShoppingLists(self)
+        self.open_tasks = SharedOpenTasks(self)
 
     @property
     def available(self) -> bool:
@@ -93,6 +98,8 @@ class FamilyCoordinator(TimestampDataUpdateCoordinator[Family]):
         """Start the live events and the regular refresh, until the set-up is unloaded."""
         # The base refreshes regularly only while someone listens, and members need no entity.
         self.config_entry.async_on_unload(self.async_add_listener(lambda: None))
+        for module in (self.calendar, self.shopping_lists, self.open_tasks):
+            module.async_start()
         self.config_entry.async_create_background_task(
             self.hass, self.live_events.run(), f"{DOMAIN} live events"
         )

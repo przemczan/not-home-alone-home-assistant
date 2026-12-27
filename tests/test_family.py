@@ -12,7 +12,6 @@ from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.nothomealone.const import DOMAIN, REGULAR_REFRESH
 from custom_components.nothomealone.diagnostics import async_get_config_entry_diagnostics
-from custom_components.nothomealone.server import live_events
 from custom_components.nothomealone.server.errors import (
     PermissionMissingError,
     TokenRefusedError,
@@ -27,24 +26,13 @@ from custom_components.nothomealone.server.event_types import (
 from custom_components.nothomealone.server.models import Module
 
 from .fake_server import ANNA, FAMILY_ID, OLEK, TOKEN, FakeServer, problem
-from .helpers import a_moment, eventually
+from .helpers import THIS_CONNECTION, a_moment, eventually, regular_refresh
+from .module_items import birthday, shopping_list, task
 
-THIS_CONNECTION = "/api/v1/integrations/this-connection"
 MEMBERS = "/api/v1/integrations/members"
 
 
-@pytest.fixture(autouse=True)
-def _never_silent(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Keep the socket when a test moves the time on, as that ends asyncio's own waits too."""
-    monkeypatch.setattr(live_events, "SILENCE_SECONDS", timedelta(days=1).total_seconds())
-
-
-async def regular_refresh(hass: HomeAssistant, server: FakeServer) -> None:
-    """Let the time of the next regular refresh come."""
-    reads = server.requests[THIS_CONNECTION]
-    async_fire_time_changed(hass, dt_util.utcnow() + REGULAR_REFRESH + timedelta(seconds=5))
-    await eventually(lambda: server.requests[THIS_CONNECTION] > reads)
-    await hass.async_block_till_done(wait_background_tasks=False)
+pytestmark = pytest.mark.usefixtures("never_silent")
 
 
 async def regular_refresh_without_asking(hass: HomeAssistant) -> None:
@@ -324,14 +312,33 @@ async def test_diagnostics_hold_no_personal_details(
     hass: HomeAssistant, server: FakeServer, connected: MockConfigEntry
 ) -> None:
     """Families post them in public."""
+    server.occurrences = [birthday("Zosia", dt_util.now().date().isoformat())]
+    server.shopping_lists = [shopping_list("Secret presents")]
+    server.tasks = [task("Call the doctor")]
+    for module in (
+        connected.runtime_data.calendar,
+        connected.runtime_data.shopping_lists,
+        connected.runtime_data.open_tasks,
+    ):
+        await module.async_read_everything()
     diagnostics = await async_get_config_entry_diagnostics(hass, connected)
 
     text = json.dumps(diagnostics)
     for secret in (TOKEN, server.address, "127.0.0.1", FAMILY_ID, "Kowalski", *server.members):
         assert secret not in text
-    for name in server.members.values():
+    for name in (*server.members.values(), "Zosia", "Secret presents", "Call the doctor"):
         assert name not in text
     assert diagnostics["versions"] == {"integration": "0.1.0", "server": "1.9.0"}
-    assert diagnostics["counts"] == {"members": 2}
+    assert diagnostics["counts"] == {
+        "members": 2,
+        "calendar": 1,
+        "shopping_lists": 1,
+        "open_tasks": 1,
+    }
+    assert diagnostics["modules_available"] == {
+        "calendar": True,
+        "shopping-list": True,
+        "tasks": True,
+    }
     assert diagnostics["live_events"] == {"subscribed": True, "last_catch_up": "none"}
     assert diagnostics["available"] is True

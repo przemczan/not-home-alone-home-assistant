@@ -3,8 +3,15 @@
 Connects [Home Assistant](https://www.home-assistant.io) to NotHomeAlone, a
 self-hosted family hub. What it does and why is in the [docs](docs/README.md).
 
-Version 0.1.0 connects a family, and each member is a device. The calendar, the
-shopping lists, the tasks and automations come next ([build plan](docs/build-plan.md)).
+It shows, on the family's device and only to look at:
+
+- **Calendar:** the family's shared events and birthdays.
+- **Shopping lists:** a to-do list for each shared list, with what is bought as done.
+- **Open tasks:** a to-do list with due dates and who each task is given to.
+
+They follow changes in NotHomeAlone by themselves, and a part the connection may not
+view is left out ([more](docs/what-it-shows.md)). Each member is a device too.
+Automations come next ([build plan](docs/build-plan.md)).
 
 It needs **Home Assistant 2026.11.0** and **NotHomeAlone 1.9.0**, or later.
 
