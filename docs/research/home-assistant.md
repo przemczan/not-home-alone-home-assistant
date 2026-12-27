@@ -35,7 +35,12 @@ have was checked in the source of 2026.11.0, linked as "source".
   by the Marketplace's check. `integration_type` is optional, but should be set.
   Keys go `domain`, `name`, then by the alphabet ([manifest][manifest]).
 - The icon goes in `custom_components/<domain>/brand/icon.png`, 256 × 256, with
-  `icon@2x.png` at 512 × 512 ([brands][brands]).
+  `icon@2x.png` at 512 × 512. `dark_icon.png` and `dark_icon@2x.png` are for a dark
+  background, and the light ones stand in without them ([brands][brands]).
+- **Home Assistant reads that folder only once the integration is installed.** Before
+  that, the Marketplace asks `brands.home-assistant.io`, which has the icons of the
+  integrations in the Marketplace's own list ([its README][brands-repository]). It
+  answered 404 for this one on 2026-12-27.
 
 ## Checks on GitHub
 
@@ -199,6 +204,7 @@ files in public, so tokens, places, names and addresses stay out
 [catalog]: https://contributors.home-assistant.io/marketplace/guides/catalog/
 [manifest]: https://contributors.home-assistant.io/core/integrations/manifest/
 [brands]: https://contributors.home-assistant.io/core/integrations/brands/
+[brands-repository]: https://github.com/home-assistant/brands#marketplace-icons
 [hassfest]: https://github.com/home-assistant/actions#hassfest
 [core-releases]: https://github.com/home-assistant/core/releases
 [pypi-ha]: https://pypi.org/project/homeassistant/

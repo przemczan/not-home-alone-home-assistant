@@ -20,6 +20,7 @@ Run with uv, on a computer and on GitHub alike:
 | The `server/` boundary | A test that fails when a file there imports `homeassistant` |
 | English and Polish have the same texts | A test |
 | The changelog has a part for the manifest's version | A test |
+| Home Assistant shows the icon, light and dark | A test that asks Home Assistant for it |
 | The [guide's](guide.md#automations-to-copy) automations work as written | A test that takes them from the guide |
 | Behaviour | pytest with [`pytest-homeassistant`](research/home-assistant.md#tests) |
 | Home Assistant's rules | hassfest, on GitHub only |
@@ -103,7 +104,7 @@ From its [rules on 2026-12-27](research/home-assistant.md#the-marketplace):
 | `hacs.json` in the root | `name` and `homeassistant: "2026.11.0"`. It is read from the repository, never from a ZIP |
 | A published release, not only a tag | The workflow. **No ZIP:** nothing is built, so the repository's files are enough |
 | Manifest | `domain`, `name`, `codeowners`, `config_flow`, `documentation`, `integration_type: service`, `iot_class: local_push`, `issue_tracker`, `requirements: []`, `version` |
-| Brand icon | `custom_components/nothomealone/brand/icon.png` and `icon@2x.png`, from NotHomeAlone's own |
+| Brand icon | `icon.png`, `dark_icon.png` and their `@2x` in `custom_components/nothomealone/brand/`, drawn as NotHomeAlone's `nothomealone-icon-light.svg` and `nothomealone-icon-dark.svg`. It shows [only once installed](research/home-assistant.md#the-manifest-and-brand) |
 | For its check only: description, topics, issues on, a licence | Set on GitHub by the user, but the licence, which is there |
 
 An update reaches a family that added the link within 48 hours or at a restart, as

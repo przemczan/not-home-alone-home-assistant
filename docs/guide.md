@@ -37,7 +37,8 @@ You need:
 
 3. Press **Add**. If GitHub isn't connected yet, Home Assistant shows a code and a
    GitHub page to type it on. It never asks for your GitHub password.
-4. Install NotHomeAlone, and **restart Home Assistant**.
+4. Install NotHomeAlone, and **restart Home Assistant**. Its icon shows from then on, not
+   in the Marketplace before.
 
 **Updates:** Home Assistant looks for a new version when it starts and every two days,
 and shows it under **Settings › Updates**. Keep GitHub connected, or it stops
