@@ -14,7 +14,7 @@ from custom_components.nothomealone import shared_module
 from custom_components.nothomealone.server.models import Module
 
 from .fake_server import FakeServer, problem
-from .helpers import THIS_CONNECTION, a_moment, eventually, regular_refresh
+from .helpers import THIS_CONNECTION, a_moment, eventually, read_again, regular_refresh, warnings
 from .module_items import shopping_list, task
 
 pytestmark = pytest.mark.usefixtures("never_silent")
@@ -66,18 +66,6 @@ def told_of_modules(caplog: pytest.LogCaptureFixture) -> list[str]:
     ]
 
 
-async def read_again(server: FakeServer, entry: MockConfigEntry, subscriptions: int) -> None:
-    """Wait until everything was read for a subscription, as moving the time on would end that."""
-    coordinator = entry.runtime_data
-    await eventually(
-        lambda: (
-            len(server.subscriptions) == subscriptions
-            and coordinator.live_events.subscribed
-            and coordinator._refetching is None
-        )
-    )
-
-
 async def test_an_event_reads_only_its_module(
     hass: HomeAssistant, server: FakeServer, connected: MockConfigEntry
 ) -> None:
@@ -94,7 +82,8 @@ async def test_an_event_reads_only_its_module(
     await eventually(lambda: server.requests[TASKS] == 2)
     await eventually(lambda: open_tasks(hass) == "2")
     await a_moment()
-    assert server.requests == {TASKS: 2}
+    # The new one is also read alone, for its family event.
+    assert server.requests == {TASKS: 2, f"{TASKS}/2": 1}
 
 
 async def test_a_lost_connection(
@@ -235,11 +224,7 @@ async def test_a_missing_module(
     again = er.async_get(hass).async_get(OF_MODULE[module])
     assert again is not None
     assert again.name == "Ours"
-    assert not [
-        record
-        for record in caplog.records
-        if record.levelno >= logging.WARNING and record.name.startswith("custom_components")
-    ]
+    assert warnings(caplog) == []
     await hass.config_entries.async_unload(entry.entry_id)
 
 

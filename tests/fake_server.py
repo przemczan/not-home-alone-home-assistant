@@ -42,6 +42,8 @@ class FakeServer:
         self.shopping_lists: list[dict[str, Any]] = []
         self.shopping_items: dict[str, list[dict[str, Any]]] = {}
         self.tasks: list[dict[str, Any]] = []
+        # `home`, `away` or `unknown` for each member who chose to share it.
+        self.home_or_away: dict[str, str] = {}
         # How far its clock is from this computer's.
         self.clock_ahead = timedelta()
         # What it answers instead, by path. A path that isn't there yet makes an older server.
@@ -92,6 +94,8 @@ class FakeServer:
         app.router.add_get("/api/v1/shopping-list/lists", self._shopping_lists)
         app.router.add_get("/api/v1/shopping-list/lists/{list_id}", self._shopping_list)
         app.router.add_get("/api/v1/tasks", self._tasks)
+        app.router.add_get("/api/v1/tasks/{task_id}", self._task)
+        app.router.add_get("/api/v1/integrations/home-or-away", self._home_or_away)
         app.router.add_get("/api/v1/events", self._live_events)
         self._runner = web.AppRunner(app, shutdown_timeout=0.1)
         await self._runner.setup()
@@ -150,8 +154,14 @@ class FakeServer:
         for socket in list(self._sockets):
             await socket.ping()
 
-    async def _answer(
-        self, request: web.Request, answer: Any, *, public: bool = False, module: str | None = None
+    async def _answer(  # noqa: PLR0911 - one for each thing that can be wrong
+        self,
+        request: web.Request,
+        answer: Any,
+        *,
+        public: bool = False,
+        module: str | None = None,
+        ability: str | None = None,
     ) -> web.Response:
         """Answer, or say that something isn't there when the answer is None."""
         path = request.path
@@ -169,6 +179,8 @@ class FakeServer:
             return problem(401, "sign-in-required", headers)
         if module is not None and self.modules.get(module, "none") == "none":
             return problem(403, "module-permission-too-low", headers)
+        if ability is not None and not self.abilities[ability]:
+            return problem(403, "connection-ability-needed", headers)
         if module in self.modules_switched_off:
             return problem(404, "module-switched-off", headers)
         if answer is None:
@@ -239,7 +251,30 @@ class FakeServer:
     async def _tasks(self, request: web.Request) -> web.Response:
         assert dict(request.query) == {"view": "all"}
         return await self._answer(
-            request, {"tasks": self.tasks, "nextCursor": None}, module="tasks"
+            request,
+            {
+                "tasks": [task for task in self.tasks if task["status"] != "done"],
+                "nextCursor": None,
+            },
+            module="tasks",
+        )
+
+    async def _task(self, request: web.Request) -> web.Response:
+        task_id = request.match_info["task_id"]
+        answer = next((task for task in self.tasks if task["id"] == task_id), None)
+        return await self._answer(request, answer, module="tasks")
+
+    async def _home_or_away(self, request: web.Request) -> web.Response:
+        states = self.home_or_away
+        return await self._answer(
+            request,
+            {
+                "members": [
+                    {"memberId": member_id, "state": state} for member_id, state in states.items()
+                ],
+                "everyoneOut": bool(states) and set(states.values()) == {"away"},
+            },
+            ability="knowWhoIsHome",
         )
 
     async def _live_events(self, request: web.Request) -> web.StreamResponse:

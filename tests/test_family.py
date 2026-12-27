@@ -339,6 +339,7 @@ async def test_diagnostics_hold_no_personal_details(
         "calendar": True,
         "shopping-list": True,
         "tasks": True,
+        "home-or-away": True,
     }
     assert diagnostics["live_events"] == {"subscribed": True, "last_catch_up": "none"}
     assert diagnostics["available"] is True

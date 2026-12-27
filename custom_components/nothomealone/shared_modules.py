@@ -7,7 +7,13 @@ from homeassistant.util import dt as dt_util
 
 from .const import CALENDAR_DAYS_AHEAD
 from .server.calendar import Occurrence
-from .server.event_types import CALENDAR_EVENTS, SHOPPING_LIST_EVENTS, TASK_EVENTS
+from .server.event_types import (
+    CALENDAR_EVENTS,
+    HOME_OR_AWAY_EVENTS,
+    SHOPPING_LIST_EVENTS,
+    TASK_EVENTS,
+)
+from .server.home_or_away import WhoIsHome
 from .server.models import LiveEvent, Module
 from .server.shopping_list import ShoppingListDetails
 from .server.tasks import Task
@@ -22,7 +28,7 @@ type ShoppingListsById = Mapping[str, ShoppingListDetails]
 class SharedCalendar(SharedModule[tuple[Occurrence, ...]]):
     """What is in the calendar today and in the next days."""
 
-    module = Module.CALENDAR
+    key = Module.CALENDAR
     event_types = CALENDAR_EVENTS
 
     async def _async_read_everything(self) -> tuple[Occurrence, ...]:
@@ -35,7 +41,7 @@ class SharedCalendar(SharedModule[tuple[Occurrence, ...]]):
 class SharedShoppingLists(SharedModule[ShoppingListsById]):
     """The lists that aren't archived, with their items, by id and in the server's order."""
 
-    module = Module.SHOPPING_LIST
+    key = Module.SHOPPING_LIST
     event_types = SHOPPING_LIST_EVENTS
 
     async def _async_read_everything(self) -> ShoppingListsById:
@@ -87,8 +93,26 @@ class SharedShoppingLists(SharedModule[ShoppingListsById]):
 class SharedOpenTasks(SharedModule[tuple[Task, ...]]):
     """The tasks that are open or wait for approval, in the server's order."""
 
-    module = Module.TASKS
+    key = Module.TASKS
     event_types = TASK_EVENTS
 
     async def _async_read_everything(self) -> tuple[Task, ...]:
         return await self.coordinator.api.open_tasks()
+
+
+class SharedHomeOrAway(SharedModule[WhoIsHome]):
+    """Whether each member who shares it is home, which takes an ability and not a module.
+
+    No event tells that someone became unknown or chose otherwise, so it is read every 5 minutes.
+    """
+
+    key = "home-or-away"
+    event_types = HOME_OR_AWAY_EVENTS
+    read_at_regular_refresh = True
+
+    @property
+    def _given(self) -> bool:
+        return self.coordinator.data.connection.abilities.know_who_is_home
+
+    async def _async_read_everything(self) -> WhoIsHome:
+        return await self.coordinator.api.who_is_home()

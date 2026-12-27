@@ -9,6 +9,7 @@ import logging
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_ADDRESS, CONF_TOKEN
@@ -30,7 +31,13 @@ from .server.event_types import event_types_for
 from .server.live_events import LiveEvents
 from .server.models import CatchUp, LiveEvent, Member, ThisConnection
 from .server.waits import GrowingWaits
-from .shared_modules import SharedCalendar, SharedOpenTasks, SharedShoppingLists
+from .shared_module import SharedModule
+from .shared_modules import (
+    SharedCalendar,
+    SharedHomeOrAway,
+    SharedOpenTasks,
+    SharedShoppingLists,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -44,6 +51,12 @@ class Family:
     connection: ThisConnection
     members: tuple[Member, ...]
 
+    def name_of(self, member_id: str | None) -> str | None:
+        """Give a member's name, or None for nobody and for someone who left the family."""
+        return next(
+            (member.display_name for member in self.members if member.id == member_id), None
+        )
+
 
 class FamilyCoordinator(TimestampDataUpdateCoordinator[Family]):
     """Keeps one family up to date, and is where the other parts get everything from.
@@ -53,7 +66,7 @@ class FamilyCoordinator(TimestampDataUpdateCoordinator[Family]):
     - `data` says what the connection may reach. `async_add_listener` tells when that, the members
       or `available` changed. A part whose read is refused for a missing permission calls
       `async_request_refresh`.
-    - `calendar`, `shopping_lists` and `open_tasks` hold what is shown of the modules.
+    - `calendar`, `shopping_lists`, `open_tasks` and `home_or_away` hold what is shown.
     - `async_subscribe_events` and `async_subscribe_refetch` tell what happens on the server.
     """
 
@@ -87,6 +100,12 @@ class FamilyCoordinator(TimestampDataUpdateCoordinator[Family]):
         self.calendar = SharedCalendar(self)
         self.shopping_lists = SharedShoppingLists(self)
         self.open_tasks = SharedOpenTasks(self)
+        self.home_or_away = SharedHomeOrAway(self)
+
+    @property
+    def shared_modules(self) -> tuple[SharedModule[Any], ...]:
+        """Everything that is held of what the connection may reach."""
+        return (self.calendar, self.shopping_lists, self.open_tasks, self.home_or_away)
 
     @property
     def available(self) -> bool:
@@ -98,7 +117,7 @@ class FamilyCoordinator(TimestampDataUpdateCoordinator[Family]):
         """Start the live events and the regular refresh, until the set-up is unloaded."""
         # The base refreshes regularly only while someone listens, and members need no entity.
         self.config_entry.async_on_unload(self.async_add_listener(lambda: None))
-        for module in (self.calendar, self.shopping_lists, self.open_tasks):
+        for module in self.shared_modules:
             module.async_start()
         self.config_entry.async_create_background_task(
             self.hass, self.live_events.run(), f"{DOMAIN} live events"

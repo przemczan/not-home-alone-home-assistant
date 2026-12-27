@@ -15,3 +15,9 @@ REGULAR_REFRESH = timedelta(minutes=5)
 MODULE_REFRESH = timedelta(hours=1)
 WAIT_FOR_MORE_EVENTS_SECONDS = 1.0
 CALENDAR_DAYS_AHEAD = timedelta(days=30)
+
+# An older event only refreshes what is shown, and starts no automation
+# (docs/staying-up-to-date.md#missed-events-at-most-2-minutes-old).
+MISSED_EVENT_MAX_AGE = timedelta(minutes=2)
+# How long to wait before the task of an event is read once more, after a read that failed.
+READ_TASK_AGAIN_SECONDS = 1.0

@@ -56,9 +56,46 @@
     }
   },
   "entity": {
+    "binary_sensor": {
+      "everyone_out": {
+        "name": "Everyone who shares it is out"
+      }
+    },
     "calendar": {
       "calendar": {
         "name": "Calendar"
+      }
+    },
+    "event": {
+      "task_events": {
+        "name": "Task events",
+        "state_attributes": {
+          "event_type": {
+            "name": "Event",
+            "state": {
+              "created": "Task added",
+              "done": "Task done",
+              "undone": "Task marked not done",
+              "waiting_for_approval": "Waiting for approval",
+              "approved": "Approved",
+              "sent_back": "Sent back"
+            }
+          }
+        }
+      },
+      "home_or_away_events": {
+        "name": "Home or away events",
+        "state_attributes": {
+          "event_type": {
+            "name": "Event",
+            "state": {
+              "got_home": "Member got home",
+              "left_home": "Member left home",
+              "everyone_out": "Everyone who shares it is out",
+              "first_one_home": "First one back home"
+            }
+          }
+        }
       }
     },
     "todo": {

@@ -1,12 +1,14 @@
 """Small helpers of the tests."""
 
 import asyncio
+import logging
 from collections.abc import Callable
 from datetime import timedelta
 
+import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant.common import async_fire_time_changed
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.nothomealone.const import REGULAR_REFRESH
 
@@ -33,3 +35,24 @@ async def regular_refresh(hass: HomeAssistant, server: FakeServer) -> None:
     async_fire_time_changed(hass, dt_util.utcnow() + REGULAR_REFRESH + timedelta(seconds=5))
     await eventually(lambda: server.requests[THIS_CONNECTION] > reads)
     await hass.async_block_till_done(wait_background_tasks=False)
+
+
+async def read_again(server: FakeServer, entry: MockConfigEntry, subscriptions: int) -> None:
+    """Wait until everything was read for a subscription, as moving the time on would end that."""
+    coordinator = entry.runtime_data
+    await eventually(
+        lambda: (
+            len(server.subscriptions) == subscriptions
+            and coordinator.live_events.subscribed
+            and coordinator._refetching is None
+        )
+    )
+
+
+def warnings(caplog: pytest.LogCaptureFixture) -> list[str]:
+    """Give the integration's lines of the log that a user would see as something wrong."""
+    return [
+        record.getMessage()
+        for record in caplog.records
+        if record.levelno >= logging.WARNING and record.name.startswith("custom_components")
+    ]

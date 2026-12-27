@@ -13,8 +13,9 @@ from custom_components.nothomealone.server.errors import (
     PermissionMissingError,
     UnexpectedAnswerError,
 )
+from custom_components.nothomealone.server.home_or_away import HomeOrAway, WhoIsHome
 
-from .fake_server import OLEK, TOKEN, FakeServer
+from .fake_server import ANNA, OLEK, TOKEN, FakeServer
 from .module_items import (
     all_day_event,
     birthday,
@@ -114,6 +115,35 @@ async def test_reads_open_tasks(server: FakeServer, api: NotHomeAloneApi) -> Non
     assert not bins.waiting_for_approval
     assert (homework.assignee_id, homework.due_date, homework.due_time) == (None, None, None)
     assert homework.waiting_for_approval
+
+
+async def test_reads_one_task(server: FakeServer, api: NotHomeAloneApi) -> None:
+    """Also one that is done. One that is gone is None, not an error."""
+    bins = task("Bins", category="cleaning", priority="high", status="done", doneBy=OLEK)
+    server.tasks = [bins]
+
+    found = await api.task(bins["id"])
+
+    assert found is not None
+    assert (found.title, found.category, found.priority) == ("Bins", "cleaning", "high")
+    assert found.done_by == OLEK
+    assert await api.task("gone") is None
+
+
+async def test_reads_who_is_home(server: FakeServer, api: NotHomeAloneApi) -> None:
+    """Only who shares it is in the answer, and a state that isn't known makes it unusable."""
+    server.home_or_away = {ANNA: "away", OLEK: "unknown"}
+    assert await api.who_is_home() == WhoIsHome(
+        {ANNA: HomeOrAway.AWAY, OLEK: HomeOrAway.UNKNOWN}, everyone_out=False
+    )
+
+    server.home_or_away = {ANNA: "at-school"}
+    with pytest.raises(UnexpectedAnswerError):
+        await api.who_is_home()
+
+    server.abilities["knowWhoIsHome"] = False
+    with pytest.raises(PermissionMissingError):
+        await api.who_is_home()
 
 
 async def test_tells_why_a_module_cannot_be_read(server: FakeServer, api: NotHomeAloneApi) -> None:

@@ -17,6 +17,11 @@ Agreed on 2026-12-26.
   not to share.
 - The sensor for all of them is named "Everyone who shares it is out".
 
+**Outcome of the test, on 2026-12-27.** `TrackerEntity` works, so no fallback is
+needed. On Home Assistant 2026.11.0 and 2026.12.3 the tracker reads home, away and
+unknown, and a person linked to it follows all three, with no coordinates on either
+(`test_a_linked_person_follows_home_away_and_unknown`).
+
 **Reasons**
 
 - A tracker can be linked to a person, and works with zones and presence cards.

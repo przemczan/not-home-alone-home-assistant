@@ -14,17 +14,17 @@ from .shared_module import SharedModule
 
 
 class ModuleEntity[ModuleT: SharedModule[Any]](Entity):
-    """Shows something of a module, on the family's device."""
+    """Shows something of a module, on the device of the family or a member."""
 
     _attr_has_entity_name = True
     _attr_should_poll = False
 
-    def __init__(self, module: ModuleT, unique_id: str) -> None:
-        """Take what it shows."""
+    def __init__(self, module: ModuleT, unique_id: str, member_id: str | None = None) -> None:
+        """Take what it shows, and whose device it is on instead of the family's."""
         self._module = module
         self._attr_unique_id = unique_id
-        family_id = module.coordinator.data.connection.family_id
-        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, family_id)})
+        device_id = member_id or module.coordinator.data.connection.family_id
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, device_id)})
 
     @property
     def available(self) -> bool:
@@ -54,18 +54,45 @@ def async_keep_entities[ContentT](
     The others whose unique id starts the same go, also those that Home Assistant remembers from
     before it started. It keeps their settings for when they are back.
     """
+    _async_keep(
+        module,
+        platform,
+        unique_id_start,
+        lambda: None if module.content is None else wanted(module.content),
+        async_add_entities,
+    )
+
+
+@callback
+def async_keep_entity(
+    module: SharedModule[Any],
+    platform: str,
+    unique_id: str,
+    make: Callable[[], Entity],
+    async_add_entities: AddConfigEntryEntitiesCallback,
+) -> None:
+    """Have an entity that needs nothing read, for as long as the module isn't missing."""
+    _async_keep(module, platform, unique_id, lambda: {unique_id: make}, async_add_entities)
+
+
+@callback
+def _async_keep(
+    module: SharedModule[Any],
+    platform: str,
+    unique_id_start: str,
+    wanted: Callable[[], Mapping[str, Callable[[], Entity]] | None],
+    async_add_entities: AddConfigEntryEntitiesCallback,
+) -> None:
+    """Keep the entities that are wanted, which is None while that isn't known yet."""
     coordinator = module.coordinator
     registry = er.async_get(coordinator.hass)
     present: set[str] = set()
 
     @callback
     def update() -> None:
-        if module.missing:
-            entities: Mapping[str, Callable[[], Entity]] = {}
-        elif module.content is None:
+        entities = {} if module.missing else wanted()
+        if entities is None:
             return
-        else:
-            entities = wanted(module.content)
         for entity in er.async_entries_for_config_entry(
             registry, coordinator.config_entry.entry_id
         ):

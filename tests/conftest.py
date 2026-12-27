@@ -9,7 +9,7 @@ from homeassistant.const import CONF_ADDRESS, CONF_TOKEN
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.nothomealone import shared_module
+from custom_components.nothomealone import const, shared_module
 from custom_components.nothomealone.const import DOMAIN
 from custom_components.nothomealone.server import live_events, waits
 
@@ -26,6 +26,7 @@ def _set_up_home_assistant(enable_custom_integrations: None, socket_enabled: Non
 def _quick_waits(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(waits, "WAITS_SECONDS", (0.02,))
     monkeypatch.setattr(shared_module, "WAIT_FOR_MORE_EVENTS_SECONDS", 0.05)
+    monkeypatch.setattr(const, "READ_TASK_AGAIN_SECONDS", 0.05)
 
 
 @pytest.fixture

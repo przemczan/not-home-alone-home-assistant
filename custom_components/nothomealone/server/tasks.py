@@ -15,7 +15,10 @@ class Task:
     id: str
     title: str
     description: str
+    category: str
+    priority: str
     assignee_id: str | None
+    done_by: str | None
     due_date: date | None
     due_time: time | None
     waiting_for_approval: bool
@@ -28,7 +31,10 @@ class Task:
             id=field(answer, "id", str),
             title=field(answer, "title", str),
             description=field(answer, "description", str),
+            category=field(answer, "category", str),
+            priority=field(answer, "priority", str),
             assignee_id=optional(answer, "assigneeId", str),
+            done_by=optional(answer, "doneBy", str),
             due_date=day(answer, "dueDate") if due else None,
             due_time=_due_time(answer),
             waiting_for_approval=field(answer, "status", str) == "waiting-for-approval",

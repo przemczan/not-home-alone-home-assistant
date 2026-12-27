@@ -1,7 +1,7 @@
 """Diagnostics of a connected family.
 
 Families post these in public, so only what is listed here goes in: no address, token, id or name
-(docs/connecting.md#the-token-and-personal-details).
+(docs/connecting.md#the-token-and-personal-details). Nor how many members share home or away.
 """
 
 from dataclasses import asdict
@@ -39,8 +39,7 @@ async def async_get_config_entry_diagnostics(
             "open_tasks": _count(coordinator.open_tasks),
         },
         "modules_available": {
-            str(module.module): module.available
-            for module in (coordinator.calendar, coordinator.shopping_lists, coordinator.open_tasks)
+            module.key: module.available for module in coordinator.shared_modules
         },
         "live_events": {
             "subscribed": coordinator.live_events.subscribed,

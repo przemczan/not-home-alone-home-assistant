@@ -50,6 +50,4 @@ decision isn't rewritten once agreed but replaced by a new one.
 
 **Not confirmed yet:**
 
-- That a tracker with no position works with a linked person: a test in
-  [Task 3](build-plan.md#3-start-automations).
 - The steps for running it against real servers, which weren't run.

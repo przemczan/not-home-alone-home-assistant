@@ -99,11 +99,11 @@ class OpenTasksTodoList(ModuleEntity[SharedOpenTasks], TodoListEntity):
         if self._module.content is None:
             return None
         language = self.hass.config.language
-        names = {member.id: member.display_name for member in self._module.coordinator.data.members}
+        family = self._module.coordinator.data
         return [
             TodoItem(
                 uid=task.id,
-                summary=task_text(task, names.get(task.assignee_id or ""), language),
+                summary=task_text(task, family.name_of(task.assignee_id), language),
                 status=TodoItemStatus.NEEDS_ACTION,
                 due=_due(task),
                 description=task.description or None,

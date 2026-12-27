@@ -77,7 +77,7 @@ def test_every_unit_of_the_server_has_a_word() -> None:
 )
 def test_tasks(assignee: str | None, waiting: bool, english: str, polish: str) -> None:
     """They say who a task is given to, and that it waits for a Parent."""
-    task = Task("1", "Bins", "", None, None, None, waiting)
+    task = Task("1", "Bins", "", "cleaning", "medium", None, None, None, None, waiting)
     assert task_text(task, assignee, "en") == english
     assert task_text(task, assignee, "pl") == polish
 

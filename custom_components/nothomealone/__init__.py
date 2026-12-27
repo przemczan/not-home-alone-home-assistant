@@ -5,7 +5,13 @@ from homeassistant.core import HomeAssistant
 
 from .coordinator import FamilyCoordinator, NotHomeAloneConfigEntry
 
-PLATFORMS = (Platform.CALENDAR, Platform.TODO)
+PLATFORMS = (
+    Platform.BINARY_SENSOR,
+    Platform.CALENDAR,
+    Platform.DEVICE_TRACKER,
+    Platform.EVENT,
+    Platform.TODO,
+)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: NotHomeAloneConfigEntry) -> bool:

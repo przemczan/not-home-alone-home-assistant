@@ -33,6 +33,7 @@ from .errors import (
     TooManyRequestsError,
     UnexpectedAnswerError,
 )
+from .home_or_away import WhoIsHome
 from .models import Member, Meta, ThisConnection, members_from_answer
 from .shopping_list import ShoppingList, ShoppingListDetails, shopping_lists_from_answer
 from .tasks import Task, tasks_from_answer
@@ -120,17 +121,23 @@ class NotHomeAloneApi:
 
     async def shopping_list(self, list_id: str) -> ShoppingListDetails | None:
         """Ask for a list with its items, or None when it is gone."""
-        try:
-            answer = await self._get(f"/api/v1/shopping-list/lists/{quote(list_id, safe='')}")
-        except UnexpectedAnswerError as error:
-            if error.problem == "not-found":
-                return None
-            raise
-        return ShoppingListDetails.from_answer(answer)
+        answer = await self._get_unless_gone(
+            f"/api/v1/shopping-list/lists/{quote(list_id, safe='')}"
+        )
+        return None if answer is None else ShoppingListDetails.from_answer(answer)
 
     async def open_tasks(self) -> tuple[Task, ...]:
         """Ask for the shared tasks that are open or wait for approval."""
         return tasks_from_answer(await self._get("/api/v1/tasks", query={"view": "all"}))
+
+    async def task(self, task_id: str) -> Task | None:
+        """Ask for a task, or None when it is gone."""
+        answer = await self._get_unless_gone(f"/api/v1/tasks/{quote(task_id, safe='')}")
+        return None if answer is None else Task.from_answer(answer)
+
+    async def who_is_home(self) -> WhoIsHome:
+        """Ask whether each member who chose to share it is home."""
+        return WhoIsHome.from_answer(await self._get("/api/v1/integrations/home-or-away"))
 
     async def open_live_events(self) -> ClientWebSocketResponse:
         """Open the socket of the live events. Pings are left to whoever reads it."""
@@ -166,6 +173,15 @@ class NotHomeAloneApi:
         if self._token_refused:
             raise TokenRefusedError("The server refused the token before")
         return {"Authorization": f"Bearer {self._token}"}
+
+    async def _get_unless_gone(self, path: str) -> Any | None:
+        """Ask for one thing, and give None when there is no such thing any more."""
+        try:
+            return await self._get(path)
+        except UnexpectedAnswerError as error:
+            if error.problem == "not-found":
+                return None
+            raise
 
     async def _get(
         self, path: str, *, query: Mapping[str, str] | None = None, with_token: bool = True

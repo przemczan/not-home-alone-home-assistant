@@ -56,9 +56,46 @@
     }
   },
   "entity": {
+    "binary_sensor": {
+      "everyone_out": {
+        "name": "Wszyscy, którzy to udostępniają, są poza domem"
+      }
+    },
     "calendar": {
       "calendar": {
         "name": "Kalendarz"
+      }
+    },
+    "event": {
+      "task_events": {
+        "name": "Zdarzenia zadań",
+        "state_attributes": {
+          "event_type": {
+            "name": "Zdarzenie",
+            "state": {
+              "created": "Dodano zadanie",
+              "done": "Zadanie zrobione",
+              "undone": "Zadanie oznaczone jako niezrobione",
+              "waiting_for_approval": "Czeka na akceptację",
+              "approved": "Zaakceptowane",
+              "sent_back": "Odesłane do poprawki"
+            }
+          }
+        }
+      },
+      "home_or_away_events": {
+        "name": "Zdarzenia obecności",
+        "state_attributes": {
+          "event_type": {
+            "name": "Zdarzenie",
+            "state": {
+              "got_home": "Domownik wrócił do domu",
+              "left_home": "Domownik wyszedł z domu",
+              "everyone_out": "Wszyscy, którzy to udostępniają, są poza domem",
+              "first_one_home": "Pierwsza osoba wróciła do domu"
+            }
+          }
+        }
       }
     },
     "todo": {

@@ -7,7 +7,9 @@ a member shows as home or away. Late events are in
 ## Two event entities
 
 Both are on the family's device. Their types can be picked in the automation
-editor with the **Event received** trigger.
+editor with the **Event received** trigger. They are unavailable only while the
+server can't be reached, and not when just the open tasks or home or away can't be
+read.
 
 ### Tasks
 
@@ -31,7 +33,8 @@ editor with the **Event received** trigger.
 
 - The task is read first, at `/api/v1/tasks/:taskId`. **If it is gone by then
   (404), nothing starts:** there is no title to give. If the read fails otherwise,
-  it is tried once more, and then nothing starts and the log says so.
+  it is tried once more after 1 second, or after as long as a 429's `Retry-After`
+  says, and then nothing starts and the log says so.
 - **`done` isn't sent for a chore that waits for approval.** The server sends
   `task-done` beside `task-waiting-for-approval`, so a task read as
   `waiting-for-approval` gives only the second.
@@ -58,6 +61,10 @@ editor with the **Event received** trigger.
 
 `member_id` and `member_name` are on all but `everyone_out`. The trackers are
 refreshed before the event is sent, so an automation sees them as they are.
+
+**Someone who stopped sharing** by the time of that read starts nothing. Once a read
+finds that the member of the last event stopped, `member_id` and `member_name` are
+taken out of it, also when Home Assistant remembers it from before it started.
 
 **An event can come up to 30 minutes after the member got home or left,** when the
 phone sent its position late. The server sends none for an older position, and
@@ -113,8 +120,8 @@ conditions:
 - **A member who stops sharing** isn't in the next answer, so the tracker is
   removed within 5 minutes. One who never shared has none. **Nothing says that
   they chose not to share:** no text, count or log line.
-- It must be proved by a test before the rest is built
-  ([decision 0003](decisions/0003-home-or-away-is-a-device-tracker.md)).
+- Why it is a tracker, and the test that proved it, are in
+  [decision 0003](decisions/0003-home-or-away-is-a-device-tracker.md).
 
 ## Everyone who shares it is out
 
