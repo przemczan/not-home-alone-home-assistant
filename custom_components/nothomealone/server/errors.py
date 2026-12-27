@@ -59,6 +59,10 @@ class TooManyRequestsError(ServerError):
         self.retry_after = retry_after
 
 
+class NotConfirmedError(ServerError):
+    """The server didn't say whether it did what it was asked, however often it was asked."""
+
+
 class LiveEventsBlockedError(ServerError):
     """The API answers, but the live events can't be opened."""
 
@@ -66,9 +70,17 @@ class LiveEventsBlockedError(ServerError):
 class UnexpectedAnswerError(ServerError):
     """The server answered something else than its contracts say."""
 
-    def __init__(self, what: str, *, status: int | None = None, problem: str | None = None) -> None:
-        """Remember the status and the problem's name, when the answer had them."""
+    def __init__(
+        self,
+        what: str,
+        *,
+        status: int | None = None,
+        problem: str | None = None,
+        reasons: tuple[str, ...] = (),
+    ) -> None:
+        """Remember the status, the problem's name and its reasons, when the answer had them."""
         details = ", ".join(str(detail) for detail in (status, problem) if detail is not None)
         super().__init__(f"{what} ({details})" if details else what)
         self.status = status
         self.problem = problem
+        self.reasons = reasons

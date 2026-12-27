@@ -163,7 +163,7 @@ async def test_not_an_address(hass: HomeAssistant) -> None:
 async def test_a_certificate_that_is_not_trusted(hass: HomeAssistant) -> None:
     """It isn't the same as a server that can't be reached."""
     refused = ClientConnectorCertificateError(Mock(), ssl.SSLCertVerificationError())
-    with patch("aiohttp.ClientSession.get", side_effect=refused):
+    with patch("aiohttp.ClientSession.request", side_effect=refused):
         result = await connect(hass, "nothomealone.example.org")
 
     assert result["errors"] == {"base": "certificate_not_trusted"}

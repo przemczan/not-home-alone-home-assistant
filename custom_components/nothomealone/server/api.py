@@ -7,6 +7,7 @@ from datetime import date, timedelta
 from http import HTTPStatus
 from typing import Any
 from urllib.parse import quote
+from uuid import uuid4
 
 from aiohttp import (
     ClientConnectorCertificateError,
@@ -27,7 +28,9 @@ from .errors import (
     LiveEventsBlockedError,
     ModuleSwitchedOffError,
     NoNotHomeAloneServerError,
+    NotConfirmedError,
     PermissionMissingError,
+    ServerError,
     ServerTooOldError,
     TokenRefusedError,
     TooManyRequestsError,
@@ -35,11 +38,14 @@ from .errors import (
 )
 from .home_or_away import WhoIsHome
 from .models import Member, Meta, ThisConnection, members_from_answer
+from .notifications import NewNotification
 from .shopping_list import ShoppingList, ShoppingListDetails, shopping_lists_from_answer
-from .tasks import Task, tasks_from_answer
+from .tasks import NewTask, Task, tasks_from_answer
 
 ANSWER_TIMEOUT_SECONDS = 10
 RETRY_AFTER_WHEN_NOT_SAID_SECONDS = 60
+# Before the second and the third try of something the server didn't confirm.
+WAITS_BETWEEN_TRIES_SECONDS = (1.0, 3.0)
 
 _JSON = "application/json"
 _PROBLEM = "application/problem+json"
@@ -139,6 +145,20 @@ class NotHomeAloneApi:
         """Ask whether each member who chose to share it is home."""
         return WhoIsHome.from_answer(await self._get("/api/v1/integrations/home-or-away"))
 
+    async def send_notification(self, notification: NewNotification) -> None:
+        """Send members a notification under the connection's name."""
+        await self._do_once(
+            "/api/v1/integrations/notifications",
+            notification.as_request(),
+            done=HTTPStatus.NO_CONTENT,
+        )
+
+    async def create_task(self, task: NewTask) -> None:
+        """Create a shared task under the connection's name."""
+        await self._do_once(
+            "/api/v1/integrations/tasks", task.as_request(), done=HTTPStatus.CREATED
+        )
+
     async def open_live_events(self) -> ClientWebSocketResponse:
         """Open the socket of the live events. Pings are left to whoever reads it."""
         try:
@@ -183,32 +203,67 @@ class NotHomeAloneApi:
                 return None
             raise
 
+    async def _do_once(self, path: str, body: Mapping[str, Any], *, done: HTTPStatus) -> None:
+        """Have something done, and ask again when the answer is lost.
+
+        Every try has the same key, by which the server knows what it did already.
+        """
+        idempotency_key = {"Idempotency-Key": str(uuid4())}
+        for wait in (*WAITS_BETWEEN_TRIES_SECONDS, None):
+            try:
+                await self._request("POST", path, body=body, headers=idempotency_key, expected=done)
+            except ServerError as error:
+                if not _may_be_done(error):
+                    raise
+                if wait is None:
+                    raise NotConfirmedError("The server didn't confirm it") from error
+                await asyncio.sleep(wait)
+            else:
+                return
+
     async def _get(
         self, path: str, *, query: Mapping[str, str] | None = None, with_token: bool = True
     ) -> Any:
-        headers = self._authorization() if with_token else {}
+        return await self._request("GET", path, query=query, with_token=with_token)
+
+    async def _request(  # noqa: PLR0913 - each is a part of an HTTP request
+        self,
+        method: str,
+        path: str,
+        *,
+        query: Mapping[str, str] | None = None,
+        body: Mapping[str, Any] | None = None,
+        headers: Mapping[str, str] | None = None,
+        with_token: bool = True,
+        expected: HTTPStatus = HTTPStatus.OK,
+    ) -> Any:
+        authorization = self._authorization() if with_token else {}
         try:
-            async with self._session.get(
+            async with self._session.request(
+                method,
                 f"{self._address}{path}",
                 params=query,
-                headers=headers,
+                json=body,
+                headers={**(headers or {}), **authorization},
                 allow_redirects=False,
                 timeout=ClientTimeout(total=ANSWER_TIMEOUT_SECONDS),
             ) as response:
-                body = await response.read()
+                answer = await response.read()
         except ClientConnectorCertificateError as error:
             raise CertificateNotTrustedError("The certificate isn't trusted") from error
         except (ClientError, TimeoutError) as error:
             raise CannotReachServerError("The server can't be reached") from error
-        return self._read(response, body, with_token=with_token)
+        return self._read(response, answer, with_token=with_token, expected=expected)
 
-    def _read(self, response: ClientResponse, body: bytes, *, with_token: bool) -> Any:
+    def _read(
+        self, response: ClientResponse, body: bytes, *, with_token: bool, expected: HTTPStatus
+    ) -> Any:
         """Read an answer, or raise what it says went wrong."""
         status = response.status
         answer = _json(body) if response.content_type in (_JSON, _PROBLEM) else None
         if answer is not None:
             self.clock.set_from(response.headers.get("Date"))
-        if status == HTTPStatus.OK and answer is not None:
+        if status == expected and (answer is not None or expected == HTTPStatus.NO_CONTENT):
             return answer
         problem = _problem_name(answer)
         if status == HTTPStatus.UNAUTHORIZED and with_token:
@@ -221,7 +276,16 @@ class NotHomeAloneApi:
             raise TooManyRequestsError(_retry_after(response))
         if status in _NOTHING_BEHIND_THE_PROXY:
             raise CannotReachServerError(f"The server isn't up ({status})")
-        raise UnexpectedAnswerError("Not an answer of the API", status=status, problem=problem)
+        raise UnexpectedAnswerError(
+            "Not an answer of the API", status=status, problem=problem, reasons=_reasons(answer)
+        )
+
+
+def _may_be_done(error: ServerError) -> bool:
+    """Tell whether the server may have done what it was asked, though it didn't say so."""
+    if isinstance(error, UnexpectedAnswerError):
+        return error.status is not None and error.status >= HTTPStatus.INTERNAL_SERVER_ERROR
+    return isinstance(error, CannotReachServerError)
 
 
 def _json(body: bytes) -> Any:
@@ -237,6 +301,14 @@ def _problem_name(answer: Any) -> str | None:
     if not isinstance(problem_type, str) or not problem_type.startswith("/problems/"):
         return None
     return problem_type.removeprefix("/problems/")
+
+
+def _reasons(answer: Any) -> tuple[str, ...]:
+    """Give a problem's `reasons`, which are in English."""
+    reasons = answer.get("reasons") if isinstance(answer, dict) else None
+    if not isinstance(reasons, list):
+        return ()
+    return tuple(reason for reason in reasons if isinstance(reason, str))
 
 
 def _retry_after(response: ClientResponse) -> float:

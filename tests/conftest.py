@@ -11,7 +11,7 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.nothomealone import const, shared_module
 from custom_components.nothomealone.const import DOMAIN
-from custom_components.nothomealone.server import live_events, waits
+from custom_components.nothomealone.server import api, live_events, waits
 
 from .fake_server import FAMILY_ID, TOKEN, FakeServer
 from .helpers import eventually
@@ -27,6 +27,7 @@ def _quick_waits(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(waits, "WAITS_SECONDS", (0.02,))
     monkeypatch.setattr(shared_module, "WAIT_FOR_MORE_EVENTS_SECONDS", 0.05)
     monkeypatch.setattr(const, "READ_TASK_AGAIN_SECONDS", 0.05)
+    monkeypatch.setattr(api, "WAITS_BETWEEN_TRIES_SECONDS", (0.02, 0.02))
 
 
 @pytest.fixture

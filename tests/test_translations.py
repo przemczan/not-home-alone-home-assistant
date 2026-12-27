@@ -5,6 +5,7 @@ from pathlib import Path
 from string import Formatter
 from typing import Any
 
+from custom_components.nothomealone.action_messages import ActionMessage
 from custom_components.nothomealone.event import _HOME_OR_AWAY_EVENT_TYPES, _TASK_EVENT_TYPES
 
 TRANSLATIONS = Path(__file__).parent.parent / "custom_components" / "nothomealone" / "translations"
@@ -39,13 +40,18 @@ def test_both_languages_have_the_same_texts() -> None:
 
 
 def test_the_page_says_the_same_as_the_form() -> None:
-    """What went wrong reads the same wherever it shows."""
+    """What went wrong reads the same wherever it shows, and the rest is what actions say."""
     for language in ("en", "pl"):
         by_path = texts(language)
+        of_actions = set()
         for path, text in by_path.items():
             if path.startswith("exceptions."):
                 key = path.split(".")[1]
-                assert by_path[f"config.error.{key}"] == text
+                if f"config.error.{key}" in by_path:
+                    assert by_path[f"config.error.{key}"] == text
+                else:
+                    of_actions.add(key)
+        assert of_actions == set(ActionMessage)
 
 
 def test_each_family_event_has_a_name() -> None:

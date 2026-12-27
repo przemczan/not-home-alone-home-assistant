@@ -49,8 +49,9 @@ The time is sent as written: the server reads it on the family's clock.
   for this, so that an automation doesn't change what it does when a second family
   is connected ([research](research/home-assistant.md#actions)).
 - Members are picked by name: the field offers only this integration's member
-  devices. Its list can't be narrowed to the family picked above, so a member of
-  another family is refused, and **one call never mixes two families**.
+  devices, known by their model id, `member`. Its list can't be narrowed to the
+  family picked above, so a member of another family is refused, and **one call
+  never mixes two families**.
 - The device of a member who left is removed. An automation that still names it
   fails and says so.
 
@@ -67,9 +68,10 @@ They are the server's, and the integration doesn't count them.
 
 ## When it fails
 
-The action fails, and the automation's log says why in the user's language. Nothing
-was sent or created, but for the last row. The rows down to "The family isn't
-connected now" are found before the server is called.
+The action fails, and the automation's log says why in Home Assistant's own language
+([how](research/home-assistant.md#actions)). Nothing was sent or created, but for the
+last row. The rows down to "The family isn't connected now" are found before the
+server is called.
 
 | When | Message |
 |---|---|
@@ -90,7 +92,11 @@ connected now" are found before the server is called.
 | 401 | "NotHomeAlone's token no longer works. Give a new one in Settings › Devices & services." It also [asks for one](connecting.md#when-the-token-is-ended) |
 | No answer, or a 5xx, after the retries | "NotHomeAlone didn't confirm it. It may have been done all the same." |
 
-In the last one the answer was lost, not necessarily the request.
+In the last one the answer was lost, not necessarily the request. Any other answer
+says "Something went wrong. The log has the details."
+
+A text's length is counted as the server does it: without the space around it, and
+with an emoji as two characters or more.
 
 Who may be given a task isn't known beforehand
 ([gap 3](research/nothomealone.md#gaps)).

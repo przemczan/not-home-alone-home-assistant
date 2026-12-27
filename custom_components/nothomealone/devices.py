@@ -8,6 +8,9 @@ from homeassistant.helpers import device_registry as dr
 from .const import DOMAIN, NAME
 from .server.models import Member, ThisConnection
 
+# By this the actions' fields offer the members' devices and not the family's (services.yaml).
+MEMBER_MODEL_ID = "member"
+
 
 @callback
 def async_update_devices(
@@ -38,6 +41,7 @@ def async_update_devices(
             identifiers={(DOMAIN, member.id)},
             name=member.display_name,
             manufacturer=NAME,
+            model_id=MEMBER_MODEL_ID,
             via_device_id=family.id,
         )
         kept.add(device.id)
@@ -47,3 +51,10 @@ def async_update_devices(
         if device.id not in kept
     ]:
         registry.async_remove_device(device_id)
+
+
+def member_id_of(device: dr.AnyDeviceEntry) -> str | None:
+    """Give the id of the member whose device it is, or None when it is no member's."""
+    if not isinstance(device, dr.DeviceEntry) or device.model_id != MEMBER_MODEL_ID:
+        return None
+    return next((id_ for domain, id_ in device.identifiers if domain == DOMAIN), None)

@@ -128,6 +128,141 @@
     },
     "something_went_wrong": {
       "message": "Something went wrong. The log has the details."
+    },
+    "choose_members_or_everyone": {
+      "message": "Choose the members to notify, or Everyone."
+    },
+    "not_members_and_everyone": {
+      "message": "Choose either members or Everyone, not both."
+    },
+    "member_gone": {
+      "message": "One of the chosen members isn't in the family any more. Choose the members again."
+    },
+    "member_of_another_family": {
+      "message": "{member} isn't in the family {family}."
+    },
+    "title_length": {
+      "message": "Title must have {minimum} to {maximum} characters."
+    },
+    "text_length": {
+      "message": "Text must have {minimum} to {maximum} characters."
+    },
+    "description_length": {
+      "message": "Description must have {minimum} to {maximum} characters."
+    },
+    "due_time_needs_date": {
+      "message": "A due time needs a due date."
+    },
+    "may_not_send_notifications": {
+      "message": "This connection may not send notifications. An admin can allow it in NotHomeAlone's Settings › Integrations."
+    },
+    "may_not_create_tasks": {
+      "message": "This connection may not create tasks. An admin can allow Create tasks, and Tasks, in NotHomeAlone's Settings › Integrations."
+    },
+    "tasks_switched_off": {
+      "message": "Tasks are switched off in this family."
+    },
+    "cannot_be_given_tasks": {
+      "message": "{member} can't be given tasks. Check that they may use Tasks in NotHomeAlone."
+    },
+    "refused_by_server": {
+      "message": "The server refused what was sent: {reasons}"
+    },
+    "limit_reached": {
+      "message": "The limit is reached. Try again in {minutes} minutes."
+    },
+    "token_ended": {
+      "message": "NotHomeAlone's token no longer works. Give a new one in Settings › Devices & services."
+    },
+    "not_confirmed": {
+      "message": "NotHomeAlone didn't confirm it. It may have been done all the same."
+    }
+  },
+  "services": {
+    "send_notification": {
+      "name": "Send a notification",
+      "description": "Sends a notification to members of the family, under the connection's own name. It respects each member's quiet hours, so it is not for alarms.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Family",
+          "description": "The connected family."
+        },
+        "title": {
+          "name": "Title",
+          "description": "What happened, up to 100 characters."
+        },
+        "text": {
+          "name": "Text",
+          "description": "More about it, up to 500 characters."
+        },
+        "members": {
+          "name": "Members",
+          "description": "Who gets it. Choose members of the family above, or turn on Everyone instead."
+        },
+        "everyone": {
+          "name": "Everyone",
+          "description": "Sends it to the whole family, also to who joins later."
+        }
+      }
+    },
+    "create_task": {
+      "name": "Create a task",
+      "description": "Creates a shared task, under the connection's own name.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Family",
+          "description": "The connected family."
+        },
+        "title": {
+          "name": "Title",
+          "description": "What to do, up to 120 characters."
+        },
+        "description": {
+          "name": "Description",
+          "description": "More about it, up to 2,000 characters."
+        },
+        "category": {
+          "name": "Category",
+          "description": "Other when left out."
+        },
+        "priority": {
+          "name": "Priority",
+          "description": "Medium when left out."
+        },
+        "member": {
+          "name": "Given to",
+          "description": "A member of the family above. Left out, anyone can do it."
+        },
+        "due_date": {
+          "name": "Due date",
+          "description": "The day it is due."
+        },
+        "due_time": {
+          "name": "Due time",
+          "description": "The time it is due, on the family's clock. It needs a due date."
+        }
+      }
+    }
+  },
+  "selector": {
+    "category": {
+      "options": {
+        "homework": "Homework",
+        "cleaning": "Cleaning",
+        "cooking": "Cooking",
+        "outdoor": "Outdoor",
+        "pet-care": "Pet care",
+        "self-care": "Self-care",
+        "shopping": "Shopping",
+        "other": "Other"
+      }
+    },
+    "priority": {
+      "options": {
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High"
+      }
     }
   }
 }

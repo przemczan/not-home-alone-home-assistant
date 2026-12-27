@@ -1,0 +1,78 @@
+# The fields as the automation editor shows them (docs/actions.md). Their names are in translations/.
+send_notification:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: nothomealone
+    title:
+      required: true
+      selector:
+        text:
+    text:
+      selector:
+        text:
+          multiline: true
+    members:
+      selector:
+        device:
+          multiple: true
+          filter:
+            - integration: nothomealone
+              model_id: member
+    everyone:
+      default: false
+      selector:
+        boolean:
+
+create_task:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: nothomealone
+    title:
+      required: true
+      selector:
+        text:
+    description:
+      selector:
+        text:
+          multiline: true
+    category:
+      default: other
+      selector:
+        select:
+          translation_key: category
+          options:
+            - homework
+            - cleaning
+            - cooking
+            - outdoor
+            - pet-care
+            - self-care
+            - shopping
+            - other
+    priority:
+      default: medium
+      selector:
+        select:
+          translation_key: priority
+          options:
+            - low
+            - medium
+            - high
+    member:
+      selector:
+        device:
+          filter:
+            - integration: nothomealone
+              model_id: member
+    due_date:
+      selector:
+        date:
+    due_time:
+      selector:
+        time:

@@ -128,6 +128,141 @@
     },
     "something_went_wrong": {
       "message": "Coś poszło nie tak. Szczegóły są w logu."
+    },
+    "choose_members_or_everyone": {
+      "message": "Wybierz domowników, którzy mają dostać powiadomienie, albo Wszyscy."
+    },
+    "not_members_and_everyone": {
+      "message": "Wybierz domowników albo Wszyscy, nie jedno i drugie."
+    },
+    "member_gone": {
+      "message": "Jednej z wybranych osób nie ma już w rodzinie. Wybierz domowników jeszcze raz."
+    },
+    "member_of_another_family": {
+      "message": "{member} nie należy do rodziny {family}."
+    },
+    "title_length": {
+      "message": "Tytuł musi mieć od {minimum} do {maximum} znaków."
+    },
+    "text_length": {
+      "message": "Tekst musi mieć od {minimum} do {maximum} znaków."
+    },
+    "description_length": {
+      "message": "Opis musi mieć od {minimum} do {maximum} znaków."
+    },
+    "due_time_needs_date": {
+      "message": "Godzina wymaga terminu."
+    },
+    "may_not_send_notifications": {
+      "message": "To połączenie nie może wysyłać powiadomień. Administrator może na to pozwolić w NotHomeAlone, w Ustawienia › Integracje."
+    },
+    "may_not_create_tasks": {
+      "message": "To połączenie nie może tworzyć zadań. Administrator może pozwolić na Tworzyć zadania oraz na Zadania w NotHomeAlone, w Ustawienia › Integracje."
+    },
+    "tasks_switched_off": {
+      "message": "Zadania są w tej rodzinie wyłączone."
+    },
+    "cannot_be_given_tasks": {
+      "message": "{member} nie może dostawać zadań. Sprawdź, czy ta osoba może korzystać z Zadań w NotHomeAlone."
+    },
+    "refused_by_server": {
+      "message": "Serwer odrzucił to, co wysłano: {reasons}"
+    },
+    "limit_reached": {
+      "message": "Limit został osiągnięty. Spróbuj ponownie za {minutes} min."
+    },
+    "token_ended": {
+      "message": "Token NotHomeAlone już nie działa. Podaj nowy w Ustawienia › Urządzenia oraz usługi."
+    },
+    "not_confirmed": {
+      "message": "NotHomeAlone tego nie potwierdził. Mimo to mogło się udać."
+    }
+  },
+  "services": {
+    "send_notification": {
+      "name": "Wyślij powiadomienie",
+      "description": "Wysyła powiadomienie do domowników pod własną nazwą połączenia. Przestrzega godzin ciszy każdej osoby, więc nie nadaje się do alarmów.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Rodzina",
+          "description": "Połączona rodzina."
+        },
+        "title": {
+          "name": "Tytuł",
+          "description": "Co się stało, do 100 znaków."
+        },
+        "text": {
+          "name": "Tekst",
+          "description": "Więcej szczegółów, do 500 znaków."
+        },
+        "members": {
+          "name": "Domownicy",
+          "description": "Kto je dostanie. Wybierz osoby z rodziny powyżej albo zamiast tego włącz Wszyscy."
+        },
+        "everyone": {
+          "name": "Wszyscy",
+          "description": "Wysyła je do całej rodziny, także do osób, które dołączą później."
+        }
+      }
+    },
+    "create_task": {
+      "name": "Utwórz zadanie",
+      "description": "Tworzy wspólne zadanie pod własną nazwą połączenia.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Rodzina",
+          "description": "Połączona rodzina."
+        },
+        "title": {
+          "name": "Tytuł",
+          "description": "Co jest do zrobienia, do 120 znaków."
+        },
+        "description": {
+          "name": "Opis",
+          "description": "Więcej szczegółów, do 2000 znaków."
+        },
+        "category": {
+          "name": "Kategoria",
+          "description": "Bez wyboru: Inne."
+        },
+        "priority": {
+          "name": "Priorytet",
+          "description": "Bez wyboru: Średni."
+        },
+        "member": {
+          "name": "Dla",
+          "description": "Osoba z rodziny powyżej. Bez wyboru zadanie może zrobić ktokolwiek."
+        },
+        "due_date": {
+          "name": "Termin",
+          "description": "Dzień, na który jest zadanie."
+        },
+        "due_time": {
+          "name": "Godzina",
+          "description": "Godzina według zegara rodziny. Wymaga terminu."
+        }
+      }
+    }
+  },
+  "selector": {
+    "category": {
+      "options": {
+        "homework": "Lekcje",
+        "cleaning": "Sprzątanie",
+        "cooking": "Gotowanie",
+        "outdoor": "Na zewnątrz",
+        "pet-care": "Zwierzęta",
+        "self-care": "Dbanie o siebie",
+        "shopping": "Zakupy",
+        "other": "Inne"
+      }
+    },
+    "priority": {
+      "options": {
+        "low": "Niski",
+        "medium": "Średni",
+        "high": "Wysoki"
+      }
     }
   }
 }

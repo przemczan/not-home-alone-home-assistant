@@ -42,6 +42,13 @@ class FakeServer:
         self.shopping_lists: list[dict[str, Any]] = []
         self.shopping_items: dict[str, list[dict[str, Any]]] = {}
         self.tasks: list[dict[str, Any]] = []
+        # The bodies of what it was asked to do and did, and each try's `Idempotency-Key`.
+        self.notifications: list[dict[str, Any]] = []
+        self.created_tasks: list[dict[str, Any]] = []
+        self.idempotency_keys: list[str] = []
+        self.members_without_tasks: set[str] = set()
+        # How many of the next answers get lost on the way, after it did what it was asked.
+        self.answers_to_lose = 0
         # `home`, `away` or `unknown` for each member who chose to share it.
         self.home_or_away: dict[str, str] = {}
         # How far its clock is from this computer's.
@@ -97,6 +104,8 @@ class FakeServer:
         app.router.add_get("/api/v1/tasks/{task_id}", self._task)
         app.router.add_get("/api/v1/integrations/home-or-away", self._home_or_away)
         app.router.add_get("/api/v1/events", self._live_events)
+        app.router.add_post("/api/v1/integrations/notifications", self._send_notification)
+        app.router.add_post("/api/v1/integrations/tasks", self._create_task)
         self._runner = web.AppRunner(app, shutdown_timeout=0.1)
         await self._runner.setup()
         site = web.TCPSite(self._runner, "127.0.0.1", self._port, reuse_address=True)
@@ -277,6 +286,56 @@ class FakeServer:
             ability="knowWhoIsHome",
         )
 
+    async def _send_notification(self, request: web.Request) -> web.Response:
+        refused = await self._answer(request, {}, ability="sendNotifications")
+        if refused.status != 200:
+            return refused
+        body = await request.json()
+        assert body.keys() >= {"title", "memberIds"}
+        assert body.keys() <= {"title", "text", "memberIds"}
+        unknown = set(body["memberIds"] or ()) - self.members.keys()
+        if unknown:
+            reasons = [f"memberIds: {member} isn't a member of the family" for member in unknown]
+            return problem(422, "validation-failed", reasons=reasons)
+        self._do_once(request, self.notifications, body)
+        return web.Response(status=204)
+
+    async def _create_task(self, request: web.Request) -> web.Response:
+        refused = await self._answer(request, {}, module="tasks", ability="createTasks")
+        if refused.status != 200:
+            return refused
+        body = await request.json()
+        assert "title" in body
+        assert body.keys() <= {
+            "title",
+            "description",
+            "category",
+            "priority",
+            "assigneeId",
+            "dueDate",
+            "dueTime",
+        }
+        assignee = body.get("assigneeId")
+        if assignee is not None and (
+            assignee not in self.members or assignee in self.members_without_tasks
+        ):
+            return problem(422, "assignee-not-allowed")
+        self._do_once(request, self.created_tasks, body)
+        return web.json_response({"taskId": str(uuid4())}, status=201)
+
+    def _do_once(
+        self, request: web.Request, done: list[dict[str, Any]], body: dict[str, Any]
+    ) -> None:
+        """Do what is asked unless its key came before, and lose the answer when told to."""
+        key = request.headers["Idempotency-Key"]
+        if key not in self.idempotency_keys:
+            done.append(body)
+        self.idempotency_keys.append(key)
+        if self.answers_to_lose:
+            self.answers_to_lose -= 1
+            assert request.transport is not None
+            request.transport.abort()
+
     async def _live_events(self, request: web.Request) -> web.StreamResponse:
         if not self.sockets_get_through:
             return web.Response(status=400, text="No upgrade here")
@@ -328,10 +387,19 @@ def _day(occurrence: dict[str, Any], edge: str, zone: ZoneInfo) -> date:
     return datetime.fromisoformat(occurrence[f"{edge}sAt"]).astimezone(zone).date()
 
 
-def problem(status: int, name: str, headers: dict[str, str] | None = None) -> web.Response:
+def problem(
+    status: int,
+    name: str,
+    headers: dict[str, str] | None = None,
+    *,
+    reasons: list[str] | None = None,
+) -> web.Response:
     """Make an error as the API answers it (RFC 9457)."""
+    body: dict[str, Any] = {"type": f"/problems/{name}", "title": name, "status": status}
+    if reasons is not None:
+        body["reasons"] = reasons
     return web.json_response(
-        {"type": f"/problems/{name}", "title": name, "status": status},
+        body,
         status=status,
         headers=headers,
         content_type="application/problem+json",

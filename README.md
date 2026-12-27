@@ -16,7 +16,11 @@ Automations can start, without writing code, from **task events**, such as a cho
 approved, and from **home or away events**, such as a member getting home
 ([more](docs/events-and-home-or-away.md)).
 
-They follow changes in NotHomeAlone by themselves, and a part the connection may not
+Automations can also **send a notification** to chosen members or everyone, and
+**create a task**, such as "Empty the washing machine" when it finishes. Both show in
+NotHomeAlone under the connection's own name ([more](docs/actions.md)).
+
+What is shown follows changes in NotHomeAlone by itself, and a part the connection may not
 view is left out ([more](docs/what-it-shows.md)). Each member is a device too.
 What comes next is in the [build plan](docs/build-plan.md).
 

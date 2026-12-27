@@ -169,6 +169,10 @@ Python environment ([environment][environment]).
 - `ServiceValidationError` is for a wrong input and `HomeAssistantError` for
   anything else, both with a translated message
   ([exceptions][setup-failures]).
+- **Raised with its key only, an error is logged in English, whatever the
+  language** (`HomeAssistantError.__str__`, read in 2026.11.0). Raised with a text
+  too, it logs that text, and the key still lets the frontend translate it for
+  whoever called the action by hand. So the integration gives both.
 
 ## Diagnostics
 
