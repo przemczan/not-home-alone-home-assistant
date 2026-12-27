@@ -3,6 +3,36 @@
 What each version changes for a family. A version's part is the text of its release
 ([how](docs/checks-and-releases.md#making-a-release)).
 
+## 1.0.0
+
+Your NotHomeAlone family in Home Assistant. It does the same as 0.2.0. From now on, a
+change that breaks an automation raises the version's first number.
+
+- **See** the family's calendar, shopping lists and open tasks. They follow changes in
+  NotHomeAlone within seconds, and are only to look at.
+- **See who is home,** for each member who chose to share it, and whether everyone who
+  shares it is out. A position is never shown.
+- **Start automations** from tasks, such as a chore approved, and from a member getting
+  home or leaving.
+- **Send a notification** to chosen members or everyone, or **create a task**, from an
+  automation. Both show in NotHomeAlone under the connection's name.
+- An admin of the family decides what Home Assistant may see and do.
+
+The [guide](https://github.com/przemczan/not-home-alone-home-assistant/blob/main/docs/guide.md)
+takes you from installing it to a dashboard, with automations to copy.
+
+**Before you install**
+
+- It needs NotHomeAlone 1.29.0 or later. That wasn't out yet on 2026-12-27. Older
+  versions can't connect, and neither can the betas up to 1.29.0-beta.7.
+- It needs Home Assistant 2026.11.0 or later. Take 2026.12.2 or later, as it fixes a
+  critical security flaw.
+- It was tried with a real Home Assistant, except for installing it with **Add from
+  link** and getting an update. If either fails,
+  [tell us](https://github.com/przemczan/not-home-alone-home-assistant/issues).
+- Don't lock up or set an alarm on who is home, or on a notification
+  ([why](https://github.com/przemczan/not-home-alone-home-assistant/blob/main/docs/guide.md#what-to-know)).
+
 ## 0.2.0
 
 The first version to install, from the Marketplace with **Add from link**. How to is in

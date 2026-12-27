@@ -26,6 +26,7 @@ What the integration is and why, written before it is built. Start with the
 - [0005](decisions/0005-missed-events.md): a missed event starts an automation only when at most 2 minutes old.
 - [0006](decisions/0006-releases.md): a new version in the manifest makes the release.
 - [0007](decisions/0007-foundations.md): names, versions, languages and tools.
+- [0008](decisions/0008-release-1-0-0-before-the-users-try-out.md): 1.0.0 is released before the user's own try-out, which changes 0006.
 
 ## Research
 

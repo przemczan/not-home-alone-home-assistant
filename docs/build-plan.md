@@ -12,7 +12,7 @@ spec holds.
 | 3 | [Start automations from family events and from members being home or away](/tasks/41b40479-444b-41f6-a945-bf36e0eea7a5) | 1 |
 | 4 | [Send a notification and create a task from a Home Assistant automation](/tasks/b48e7aab-b39b-4df0-89a4-657453dcddc1) | 1 |
 | 5 | [Guide, first release and a try-out with a real Home Assistant](/tasks/41e88f5d-8de1-430b-b9a1-7ce30dd847f9) | 2, 3, 4 |
-| 6 | [Release 1.0.0 of the Home Assistant integration](/tasks/3deeea5e-525b-42e8-a633-7dfc1aa34a96) | 5, and the user's own try |
+| 6 | [Release 1.0.0 of the Home Assistant integration](/tasks/3deeea5e-525b-42e8-a633-7dfc1aa34a96) | 5 |
 
 ## 1. Connect
 
@@ -52,12 +52,13 @@ Both [actions](actions.md), with every failure's message.
 - `OLDEST_SERVER_VERSION` set to the NotHomeAlone release that has the integrations
   work. **Without such a release families can't use this one**, so the Handover note
   says so if it isn't out.
-- The next 0.x release.
+- Version 0.2.0.
 
 ## 6. Release 1.0.0
 
-Only after the user installed it from the link in their own Home Assistant and says
-that it works.
+Version 1.0.0 with its release notes. It was to wait until the user had installed the
+integration from the link, but the user chose to release it before that
+([decision 0008](decisions/0008-release-1-0-0-before-the-users-try-out.md)).
 
 Tasks 2, 3 and 4 can be built side by side. All three touch the translations and
 the README, so the later ones merge those.

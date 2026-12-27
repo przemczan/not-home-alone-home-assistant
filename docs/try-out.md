@@ -1,6 +1,7 @@
 # Try-out with a real Home Assistant and NotHomeAlone server
 
-What was tried, on which versions and how it went, and what wasn't tried and why.
+What was tried, on which versions and how it went, and what wasn't tried and why. It was
+done while version 0.2.0 was made, and 1.0.0 changes no code since that version.
 
 ## Set-up
 
@@ -83,7 +84,7 @@ unchanged through the API that the editor uses.
 
 | What | Why |
 |---|---|
-| Installing with **Add from link**, and getting an update | Needs a GitHub account connected in Home Assistant, and a release |
+| Installing with **Add from link**, and getting an update | Needs a GitHub account connected in Home Assistant, and a release. The user hadn't tried it when 1.0.0 was made, and [chose to release it anyway](decisions/0008-release-1-0-0-before-the-users-try-out.md) |
 | A real phone's home or away | There was none. A script sent the positions |
 | Home Assistant 2026.11 by hand | The tests run on it, and on 2026.12.3. The try-out used only the newest |
 | `https://` and a proxy in front of the server | Both ran on one computer, over `http://`. The tests cover the messages |
@@ -102,4 +103,4 @@ Once the release is on GitHub, and a NotHomeAlone release has the integrations w
    with GitHub still connected. The new version should be under **Settings › Updates**.
    Install it, restart, and check that the family is still connected.
 
-When all of it works, [1.0.0](build-plan.md#6-release-100) can be made.
+Write here how it went, with the versions. A fault found is fixed in a later version.

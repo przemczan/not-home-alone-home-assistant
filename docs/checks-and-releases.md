@@ -68,9 +68,9 @@ needs a GitHub account connected in Home Assistant, so
 
 - `manifest.json` has the version, as `major.minor.patch`. The tag is the same,
   with no `v`.
-- **0.x until the try-out with a real Home Assistant has passed.** In 0.x a new
-  feature raises the middle number and a fix the last. After 1.0.0, what breaks an
-  automation raises the first.
+- **What breaks an automation raises the first number,** a new feature the middle one
+  and a fix the last. This holds from 1.0.0 on, which was released
+  [before the user's own try-out](decisions/0008-release-1-0-0-before-the-users-try-out.md).
 - A change doesn't touch the version by itself. A release is a decision, and
   raises it with a new part in `CHANGELOG.md`.
 
