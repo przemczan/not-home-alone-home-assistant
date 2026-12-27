@@ -1,0 +1,32 @@
+# 0003: Home or away is a device tracker with no coordinates
+
+Agreed on 2026-12-26.
+
+**Decision.** Each member who shares it has a `TrackerEntity`: home is
+`[zone.home]`, away is an empty list, unknown is neither zones nor coordinates.
+
+**Conditions**
+
+- **A test comes first,** in
+  [the Task that builds it](/tasks/41b40479-444b-41f6-a945-bf36e0eea7a5). It proves
+  that unknown reads as unknown, and that a linked person follows home, away and
+  unknown. If it fails, `BaseScannerEntity` is compared before a binary sensor, and
+  the outcome is written here.
+- Unavailable while the server can't be reached.
+- A member who stops sharing loses the tracker, and nothing says that they chose
+  not to share.
+- The sensor for all of them is named "Everyone who shares it is out".
+
+**Reasons**
+
+- A tracker can be linked to a person, and works with zones and presence cards.
+- Home Assistant's docs now state all three readings
+  ([research](../research/home-assistant.md#device-tracker)). When this was agreed,
+  unknown wasn't confirmed; the test stays.
+
+**Rejected**
+
+- *A binary sensor:* can't be linked to a person.
+- *The home zone's coordinates:* a position, though made up.
+- *`BaseScannerEntity`:* the fallback. It says "connected", and the user could tie
+  it to another zone.
