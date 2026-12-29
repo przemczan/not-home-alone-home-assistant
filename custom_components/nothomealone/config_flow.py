@@ -1,29 +1,45 @@
-"""The forms: connecting a family, a new token and another address (docs/connecting.md)."""
+"""The forms: connecting, a new token, another address, the home place (docs/connecting.md)."""
 
 import logging
 from collections.abc import Mapping
 from typing import Any
 
 import probatio
-from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import (
+    ConfigEntry,
+    ConfigEntryState,
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlowWithReload,
+)
 from homeassistant.const import CONF_ADDRESS, CONF_TOKEN
+from homeassistant.core import callback
+from homeassistant.data_entry_flow import AbortFlow
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
+    SelectOptionDict,
+    SelectSelector,
+    SelectSelectorConfig,
     TextSelector,
     TextSelectorConfig,
     TextSelectorType,
 )
 
-from .const import DOMAIN, NAME
+from .const import CONF_HOME_PLACE, DOMAIN, NAME, OLDEST_SERVER_VERSION_WITH_PLACES
+from .coordinator import NotHomeAloneConfigEntry
 from .messages import ADDRESS_NOT_VALID, SOMETHING_WENT_WRONG, TOKEN_REFUSED, message_for
 from .server.address import tidy_address
 from .server.connection_check import check_connection
-from .server.errors import ServerError
+from .server.errors import PermissionMissingError, ServerError
 from .server.models import ThisConnection
+from .server.places import Places
 
 _LOGGER = logging.getLogger(__name__)
 
 ANOTHER_FAMILY = "another_family"
+
+# What the form sends when no place is home, as it can't send None. No place has it as its id.
+NO_PLACE = "no_place"
 
 _ADDRESS = TextSelector(TextSelectorConfig(type=TextSelectorType.URL, autocomplete="url"))
 _TOKEN = TextSelector(
@@ -57,6 +73,12 @@ class NotHomeAloneConfigFlow(ConfigFlow, domain=DOMAIN):
             "address_example": "https://home.example.org",
             "insecure_scheme": "http://",
         }
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(_entry: ConfigEntry) -> HomePlaceFlow:
+        """Give the form of the options."""
+        return HomePlaceFlow()
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Connect a family."""
@@ -156,3 +178,65 @@ class NotHomeAloneConfigFlow(ConfigFlow, domain=DOMAIN):
             errors=errors,
             description_placeholders=self._placeholders,
         )
+
+
+class HomePlaceFlow(OptionsFlowWithReload):
+    """Asks which of the family's places is Home Assistant's own home."""
+
+    config_entry: NotHomeAloneConfigEntry
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Offer the ticked places by their names, and save the id of the one that is picked."""
+        if user_input is not None:
+            picked = user_input[CONF_HOME_PLACE]
+            return self.async_create_entry(
+                data={CONF_HOME_PLACE: None if picked == NO_PLACE else picked}
+            )
+        places = await self._async_read_places()
+        return self.async_show_form(
+            step_id="init",
+            data_schema=self.add_suggested_values_to_schema(
+                _home_place_form(places), {CONF_HOME_PLACE: self._suggested(places)}
+            ),
+        )
+
+    async def _async_read_places(self) -> Places:
+        """Read the ticked places, or end the form with why there is nothing to pick from."""
+        if self.config_entry.state is not ConfigEntryState.LOADED:
+            raise AbortFlow("places_not_read")
+        try:
+            places = await self.config_entry.runtime_data.api.places()
+        except PermissionMissingError as error:
+            raise AbortFlow("may_not_know_places") from error
+        except ServerError as error:
+            _LOGGER.warning("The places to pick home from can't be read: %s", error)
+            raise AbortFlow("places_not_read") from error
+        if places.server_too_old:
+            raise AbortFlow("server_without_places", {"oldest": OLDEST_SERVER_VERSION_WITH_PLACES})
+        if not places.names:
+            raise AbortFlow("no_place_ticked")
+        return places
+
+    def _suggested(self, places: Places) -> str | None:
+        """Suggest what was picked, or the only place there is. A name says nothing."""
+        options = self.config_entry.options
+        if CONF_HOME_PLACE in options:
+            picked: str | None = options[CONF_HOME_PLACE]
+            if picked is None:
+                return NO_PLACE
+            if picked in places.names:
+                return picked
+        return next(iter(places.names)) if len(places.names) == 1 else None
+
+
+def _home_place_form(places: Places) -> probatio.Schema:
+    choices = [SelectOptionDict(value=id_, label=name) for id_, name in places.names.items()]
+    # Its text comes from the translations.
+    choices.append(SelectOptionDict(value=NO_PLACE, label=NO_PLACE))
+    return probatio.Schema(
+        {
+            probatio.Required(CONF_HOME_PLACE): SelectSelector(
+                SelectSelectorConfig(options=choices, translation_key="home_place")
+            )
+        }
+    )

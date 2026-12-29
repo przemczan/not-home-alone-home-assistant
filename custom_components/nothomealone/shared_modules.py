@@ -9,11 +9,9 @@ from .const import CALENDAR_DAYS_AHEAD
 from .server.calendar import Occurrence
 from .server.event_types import (
     CALENDAR_EVENTS,
-    HOME_OR_AWAY_EVENTS,
     SHOPPING_LIST_EVENTS,
     TASK_EVENTS,
 )
-from .server.home_or_away import WhoIsHome
 from .server.models import LiveEvent, Module
 from .server.shopping_list import ShoppingListDetails
 from .server.tasks import Task
@@ -98,21 +96,3 @@ class SharedOpenTasks(SharedModule[tuple[Task, ...]]):
 
     async def _async_read_everything(self) -> tuple[Task, ...]:
         return await self.coordinator.api.open_tasks()
-
-
-class SharedHomeOrAway(SharedModule[WhoIsHome]):
-    """Whether each member who shares it is home, which takes an ability and not a module.
-
-    No event tells that someone became unknown or chose otherwise, so it is read every 5 minutes.
-    """
-
-    key = "home-or-away"
-    event_types = HOME_OR_AWAY_EVENTS
-    read_at_regular_refresh = True
-
-    @property
-    def _given(self) -> bool:
-        return self.coordinator.data.connection.abilities.know_who_is_home
-
-    async def _async_read_everything(self) -> WhoIsHome:
-        return await self.coordinator.api.who_is_home()

@@ -4,6 +4,7 @@ The names are those of NotHomeAlone's `packages/contracts/src/<module>/events.ts
 """
 
 from .models import Module, ThisConnection
+from .places import MEMBER_ARRIVED, MEMBER_LEFT
 
 CALENDAR_EVENTS = frozenset(
     {
@@ -47,14 +48,7 @@ TASK_EVENTS = frozenset(
     }
 )
 
-HOME_OR_AWAY_EVENTS = frozenset(
-    {
-        "location.member-got-home",
-        "location.member-left-home",
-        "location.everyone-out",
-        "location.someone-home",
-    }
-)
+PLACE_EVENTS = frozenset({MEMBER_ARRIVED, MEMBER_LEFT})
 
 _EVENTS_BY_MODULE = {
     Module.CALENDAR: CALENDAR_EVENTS,
@@ -69,5 +63,5 @@ def event_types_for(connection: ThisConnection) -> frozenset[str]:
         event_type for module in connection.modules for event_type in _EVENTS_BY_MODULE[module]
     }
     if connection.abilities.know_who_is_home:
-        event_types |= HOME_OR_AWAY_EVENTS
+        event_types |= PLACE_EVENTS
     return frozenset(event_types)

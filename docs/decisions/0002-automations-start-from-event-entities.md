@@ -1,10 +1,11 @@
 # 0002: Automations start from event entities
 
-Agreed on 2026-12-26.
+Agreed on 2026-12-26. Since [0009](0009-places-and-the-home-you-pick.md) each place has
+an event entity too, and home or away is worked out here.
 
 **Decision.** Two event entities, one for tasks and one for home or away, each with
 named types and attributes: the member's name and id, the task's title and id
-([list](../events-and-home-or-away.md#two-event-entities)).
+([list](../events-and-home-or-away.md#the-event-entities)).
 
 **Conditions**
 

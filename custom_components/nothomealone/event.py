@@ -4,8 +4,9 @@ import asyncio
 import logging
 from abc import abstractmethod
 from collections.abc import Mapping
+from datetime import datetime
 from functools import partial
-from typing import Any
+from typing import Any, Protocol
 
 from homeassistant.components.event import EventEntity
 from homeassistant.components.event.entity import EventExtraStoredData
@@ -15,7 +16,8 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import const
 from .coordinator import NotHomeAloneConfigEntry
-from .entity import ModuleEntity, async_keep_entity
+from .entity import ModuleEntity, async_keep_entities, async_keep_entity, place_unique_id
+from .home_events import HomeEvent, HomeEventType
 from .server.errors import (
     ModuleSwitchedOffError,
     PermissionMissingError,
@@ -24,9 +26,11 @@ from .server.errors import (
     TooManyRequestsError,
 )
 from .server.models import LiveEvent
+from .server.places import MEMBER_ARRIVED, MEMBER_LEFT
 from .server.tasks import Task
 from .shared_module import SharedModule
-from .shared_modules import SharedHomeOrAway, SharedOpenTasks
+from .shared_modules import SharedOpenTasks
+from .shared_places import SharedPlaces
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -45,13 +49,22 @@ _TASK_EVENT_TYPES = {
     "tasks.task-sent-back": "sent_back",
 }
 
-_EVERYONE_OUT = "location.everyone-out"
-_HOME_OR_AWAY_EVENT_TYPES = {
-    "location.member-got-home": "got_home",
-    "location.member-left-home": "left_home",
-    _EVERYONE_OUT: "everyone_out",
-    "location.someone-home": "first_one_home",
+_HOME_OR_AWAY_EVENT_TYPES: dict[str, str] = {
+    event_type: event_type.value for event_type in HomeEventType
 }
+_PLACE_EVENT_TYPES = {MEMBER_ARRIVED: "arrived", MEMBER_LEFT: "left"}
+
+
+class Happening(Protocol):
+    """What a family event is made of: a live event, or what was worked out from some."""
+
+    @property
+    def type(self) -> str:
+        """What happened."""
+
+    @property
+    def occurred_at(self) -> datetime:
+        """When, by the server's clock."""
 
 
 async def async_setup_entry(
@@ -70,27 +83,41 @@ async def async_setup_entry(
         partial(TaskEvents, coordinator.open_tasks, tasks_unique_id),
         async_add_entities,
     )
+    places = coordinator.places
     home_or_away_unique_id = f"{family_id}_home-or-away-events"
     async_keep_entity(
-        coordinator.home_or_away,
+        places,
         Platform.EVENT,
         home_or_away_unique_id,
-        partial(HomeOrAwayEvents, coordinator.home_or_away, home_or_away_unique_id),
+        partial(HomeOrAwayEvents, places, home_or_away_unique_id),
+        async_add_entities,
+    )
+    async_keep_entities(
+        places,
+        Platform.EVENT,
+        place_unique_id(family_id),
+        lambda content: {
+            unique_id: partial(PlaceEvents, places, unique_id, place_id)
+            for place_id in content.names
+            for unique_id in [place_unique_id(family_id, place_id, "events")]
+        },
         async_add_entities,
     )
 
 
-class FamilyEvents[ModuleT: SharedModule[Any]](ModuleEntity[ModuleT], EventEntity):
-    """Turns live events into family events, one after another and in their order."""
+class FamilyEvents[ModuleT: SharedModule[Any], HappeningT: Happening](
+    ModuleEntity[ModuleT], EventEntity
+):
+    """Turns what happens into family events, one after another and in their order."""
 
-    # The family event of each live event.
+    # The family event of each type of what happens.
     _family_event_types: Mapping[str, str]
 
-    def __init__(self, module: ModuleT, unique_id: str) -> None:
+    def __init__(self, module: ModuleT, unique_id: str, on: str | None = None) -> None:
         """Start with no event waiting."""
-        super().__init__(module, unique_id)
+        super().__init__(module, unique_id, on)
         self._attr_event_types = list(self._family_event_types.values())
-        self._waiting: asyncio.Queue[LiveEvent] = asyncio.Queue()
+        self._waiting: asyncio.Queue[HappeningT] = asyncio.Queue()
         # Set only once the entity is written as available: no automation starts from an event
         # that comes together with that.
         self._written_as_available = asyncio.Event()
@@ -117,11 +144,11 @@ class FamilyEvents[ModuleT: SharedModule[Any]](ModuleEntity[ModuleT], EventEntit
         self.async_on_remove(stop)
 
     @abstractmethod
-    async def _async_attributes(self, event: LiveEvent) -> dict[str, Any] | None:
+    async def _async_attributes(self, event: HappeningT) -> dict[str, Any] | None:
         """Give what the event carries, or None when it is to start nothing."""
 
     @callback
-    def _on_live_event(self, event: LiveEvent) -> None:
+    def _on_event(self, event: HappeningT) -> None:
         self._waiting.put_nowait(event)
 
     @callback
@@ -144,7 +171,7 @@ class FamilyEvents[ModuleT: SharedModule[Any]](ModuleEntity[ModuleT], EventEntit
             except Exception:
                 _LOGGER.exception("Handling a family event failed (%s)", event.type)
 
-    async def _async_pass_on(self, event: LiveEvent) -> None:
+    async def _async_pass_on(self, event: HappeningT) -> None:
         await self._written_as_available.wait()
         if self._too_old(event):
             return
@@ -157,12 +184,12 @@ class FamilyEvents[ModuleT: SharedModule[Any]](ModuleEntity[ModuleT], EventEntit
         self._trigger_event(self._family_event_types[event.type], attributes)
         self.async_write_ha_state()
 
-    def _too_old(self, event: LiveEvent) -> bool:
-        age = self._module.coordinator.age_of(event)
+    def _too_old(self, event: HappeningT) -> bool:
+        age = self._module.coordinator.age_of(event.occurred_at)
         return age is None or age > const.MISSED_EVENT_MAX_AGE
 
 
-class TaskEvents(FamilyEvents[SharedOpenTasks]):
+class TaskEvents(FamilyEvents[SharedOpenTasks, LiveEvent]):
     """What happens with the family's tasks."""
 
     _attr_translation_key = "task_events"
@@ -173,7 +200,7 @@ class TaskEvents(FamilyEvents[SharedOpenTasks]):
         await super().async_added_to_hass()
         self.async_on_remove(
             self._module.coordinator.async_subscribe_events(
-                self._family_event_types, self._on_live_event
+                self._family_event_types, self._on_event
             )
         )
 
@@ -222,18 +249,14 @@ class TaskEvents(FamilyEvents[SharedOpenTasks]):
         return await api.task(task_id)
 
 
-class HomeOrAwayEvents(FamilyEvents[SharedHomeOrAway]):
-    """Who of the members who share it gets home or leaves."""
-
-    _attr_translation_key = "home_or_away_events"
-    _family_event_types = _HOME_OR_AWAY_EVENT_TYPES
+class MemberEvents[HappeningT: Happening](FamilyEvents[SharedPlaces, HappeningT]):
+    """What members who share where they are do. It names nobody who stopped sharing."""
 
     async def async_added_to_hass(self) -> None:
-        """Listen to the events once the trackers were refreshed for them."""
+        """Look who shares it."""
         await super().async_added_to_hass()
         # The read that made it come back told of who shares it before it could listen.
         self._forget_who_stopped_sharing()
-        self.async_on_remove(self._module.async_add_event_listener(self._on_live_event))
 
     async def async_get_last_event_data(self) -> EventExtraStoredData | None:
         """Give the last event from before Home Assistant started."""
@@ -242,10 +265,8 @@ class HomeOrAwayEvents(FamilyEvents[SharedHomeOrAway]):
             self._last_attributes = last_event.last_event_attributes
         return last_event
 
-    async def _async_attributes(self, event: LiveEvent) -> dict[str, Any] | None:
-        if event.type == _EVERYONE_OUT:
-            return {}
-        member_id = event.ids.get("memberId")
+    def _about(self, member_id: str | None) -> dict[str, Any] | None:
+        """Give the member an event is about, or None when it is to start nothing."""
         if member_id is None or self._stopped_sharing(member_id):
             return None
         name = self._module.coordinator.data.name_of(member_id)
@@ -266,3 +287,43 @@ class HomeOrAwayEvents(FamilyEvents[SharedHomeOrAway]):
     def _stopped_sharing(self, member_id: str | None) -> bool:
         content = self._module.content
         return self._module.available and content is not None and member_id not in content.members
+
+
+class HomeOrAwayEvents(MemberEvents[HomeEvent]):
+    """Who gets home or leaves, for the place picked as home."""
+
+    _attr_translation_key = "home_or_away_events"
+    _family_event_types = _HOME_OR_AWAY_EVENT_TYPES
+
+    async def async_added_to_hass(self) -> None:
+        """Listen to the events, which come once the trackers were refreshed for them."""
+        await super().async_added_to_hass()
+        self.async_on_remove(self._module.async_add_home_event_listener(self._on_event))
+
+    async def _async_attributes(self, event: HomeEvent) -> dict[str, Any] | None:
+        return {} if event.type is HomeEventType.EVERYONE_OUT else self._about(event.member_id)
+
+
+class PlaceEvents(MemberEvents[LiveEvent]):
+    """Who arrives at a ticked place and leaves it."""
+
+    _attr_translation_key = "place_events"
+    _family_event_types = _PLACE_EVENT_TYPES
+
+    def __init__(self, module: SharedPlaces, unique_id: str, place_id: str) -> None:
+        """Take the place."""
+        super().__init__(module, unique_id, place_id)
+        self._place_id = place_id
+
+    async def async_added_to_hass(self) -> None:
+        """Listen to the events, which come once the sensors were refreshed for them."""
+        await super().async_added_to_hass()
+        self.async_on_remove(self._module.async_add_event_listener(self._on_place_event))
+
+    @callback
+    def _on_place_event(self, event: LiveEvent) -> None:
+        if event.ids.get("placeId") == self._place_id:
+            self._on_event(event)
+
+    async def _async_attributes(self, event: LiveEvent) -> dict[str, Any] | None:
+        return self._about(event.ids.get("memberId"))

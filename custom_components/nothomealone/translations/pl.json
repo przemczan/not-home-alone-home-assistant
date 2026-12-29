@@ -55,10 +55,36 @@
       "reconfigure_successful": "Nowy adres działa."
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Wybierz dom",
+        "description": "Które z miejsc rodziny jest domem, w którym działa Home Assistant? Według niego widać, kto jest w domu, a kto poza nim. Są tu tylko miejsca, które rodzic zaznaczył dla połączeń w NotHomeAlone.",
+        "data": {
+          "home_place_id": "Dom"
+        },
+        "data_description": {
+          "home_place_id": "Bez wybranego miejsca nie wiadomo, kto jest w domu."
+        }
+      }
+    },
+    "abort": {
+      "places_not_read": "Nie można teraz odczytać miejsc rodziny. Sprawdź, czy rodzina jest połączona, i spróbuj ponownie.",
+      "may_not_know_places": "To połączenie nie może wiedzieć, w których miejscach są domownicy. Administrator może na to pozwolić w NotHomeAlone, w Ustawienia › Integracje.",
+      "server_without_places": "Najpierw trzeba zaktualizować serwer NotHomeAlone. Miejsca wymagają wersji {oldest} lub nowszej.",
+      "no_place_ticked": "Żadne miejsce nie jest zaznaczone dla połączeń. Rodzic zaznacza je w formularzu miejsca w NotHomeAlone. Potem spróbuj ponownie."
+    }
+  },
   "entity": {
     "binary_sensor": {
       "everyone_out": {
         "name": "Wszyscy, którzy to udostępniają, są poza domem"
+      },
+      "member_at_place": {
+        "state": {
+          "on": "Na miejscu",
+          "off": "Nie ma"
+        }
       }
     },
     "calendar": {
@@ -93,6 +119,18 @@
               "left_home": "Domownik wyszedł z domu",
               "everyone_out": "Wszyscy, którzy to udostępniają, są poza domem",
               "first_one_home": "Pierwsza osoba wróciła do domu"
+            }
+          }
+        }
+      },
+      "place_events": {
+        "name": "Przybycia i wyjścia",
+        "state_attributes": {
+          "event_type": {
+            "name": "Zdarzenie",
+            "state": {
+              "arrived": "Domownik dotarł",
+              "left": "Domownik wyszedł"
             }
           }
         }
@@ -176,6 +214,20 @@
     },
     "not_confirmed": {
       "message": "NotHomeAlone tego nie potwierdził. Mimo to mogło się udać."
+    }
+  },
+  "issues": {
+    "server_needs_update": {
+      "title": "Zaktualizuj serwer NotHomeAlone rodziny {family}",
+      "description": "Ta wersja integracji wymaga NotHomeAlone {oldest} lub nowszego, aby wiedzieć, kto jest w domu. Do czasu aktualizacji serwera stan domowników jest nieznany, a automatyzacje związane z domem się nie uruchamiają. Wszystko inne działa.\n\nPo aktualizacji serwera wybierz dom w Ustawienia › Urządzenia oraz usługi › NotHomeAlone › Konfiguruj."
+    },
+    "pick_home_place": {
+      "title": "Wybierz dom rodziny {family}",
+      "description": "NotHomeAlone mówi teraz, w których miejscach rodziny jest każdy domownik, a Ty wskazujesz, które z nich jest domem. Do tego czasu stan domowników jest nieznany, a automatyzacje związane z domem się nie uruchamiają.\n\nWybierz dom w Ustawienia › Urządzenia oraz usługi › NotHomeAlone › Konfiguruj. Jeśli żadne miejsce nie jest domem, wybierz tam Żadne miejsce."
+    },
+    "home_place_gone": {
+      "title": "Nie ma już miejsca, które było domem rodziny {family}",
+      "description": "Miejsce wybrane jako dom usunięto w NotHomeAlone albo nie jest już zaznaczone dla połączeń. Stan domowników jest nieznany, a automatyzacje związane z domem się nie uruchamiają.\n\nWybierz inne miejsce w Ustawienia › Urządzenia oraz usługi › NotHomeAlone › Konfiguruj albo poproś rodzica, żeby znów zaznaczył to miejsce."
     }
   },
   "services": {
@@ -262,6 +314,11 @@
         "low": "Niski",
         "medium": "Średni",
         "high": "Wysoki"
+      }
+    },
+    "home_place": {
+      "options": {
+        "no_place": "Żadne miejsce"
       }
     }
   }

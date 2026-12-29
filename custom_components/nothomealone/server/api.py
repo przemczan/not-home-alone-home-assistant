@@ -36,9 +36,9 @@ from .errors import (
     TooManyRequestsError,
     UnexpectedAnswerError,
 )
-from .home_or_away import WhoIsHome
 from .models import Member, Meta, ThisConnection, members_from_answer
 from .notifications import NewNotification
+from .places import Places
 from .shopping_list import ShoppingList, ShoppingListDetails, shopping_lists_from_answer
 from .tasks import NewTask, Task, tasks_from_answer
 
@@ -141,9 +141,13 @@ class NotHomeAloneApi:
         answer = await self._get_unless_gone(f"/api/v1/tasks/{quote(task_id, safe='')}")
         return None if answer is None else Task.from_answer(answer)
 
-    async def who_is_home(self) -> WhoIsHome:
-        """Ask whether each member who chose to share it is home."""
-        return WhoIsHome.from_answer(await self._get("/api/v1/integrations/home-or-away"))
+    async def places(self) -> Places:
+        """Ask for the ticked places, and who of the members who chose it is at each."""
+        answer = await self._get_unless_gone("/api/v1/integrations/places")
+        if answer is not None:
+            return Places.from_answer(answer)
+        # Only a server from before this has no such route.
+        return Places.from_older_server(await self._get("/api/v1/integrations/home-or-away"))
 
     async def send_notification(self, notification: NewNotification) -> None:
         """Send members a notification under the connection's name."""

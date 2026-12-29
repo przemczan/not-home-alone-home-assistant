@@ -17,21 +17,16 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.nothomealone.const import DOMAIN
 
-from .fake_server import ANNA, OLEK, FakeServer
+from .fake_server import ANNA, HOME, OLEK, FakeServer
 from .helpers import eventually, refresh_with_new_subscription, regular_refresh, warnings
 
-pytestmark = pytest.mark.usefixtures("never_silent")
+pytestmark = pytest.mark.usefixtures("never_silent", "anna_is_home")
 
 ANNA_TRACKER = "device_tracker.anna"
 ANNA_PERSON = "person.anna_nowak"
 OLEK_TRACKER = "device_tracker.olek"
 EVERYONE_OUT = "binary_sensor.the_kowalskis_everyone_who_shares_it_is_out"
 EVENTS = "event.the_kowalskis_home_or_away_events"
-
-
-@pytest.fixture(autouse=True)
-def _anna_shares_it(server: FakeServer) -> None:
-    server.home_or_away = {ANNA: "home"}
 
 
 def state_of(hass: HomeAssistant, entity_id: str) -> str | None:
@@ -41,9 +36,8 @@ def state_of(hass: HomeAssistant, entity_id: str) -> str | None:
 
 
 def shown(hass: HomeAssistant) -> set[str]:
-    """Name the entities of home or away there are."""
-    domains = ("device_tracker", "binary_sensor", "event")
-    return set(hass.states.async_entity_ids(domains)) - {"event.the_kowalskis_task_events"}
+    """Name which entities of home or away there are."""
+    return {ANNA_TRACKER, OLEK_TRACKER, EVERYONE_OUT, EVENTS} & set(hass.states.async_entity_ids())
 
 
 async def test_a_linked_person_follows_home_away_and_unknown(
@@ -54,12 +48,12 @@ async def test_a_linked_person_follows_home_away_and_unknown(
     assert await async_setup_component(hass, "person", {"person": [person]})
 
     for told, state, zones, everyone_out in (
-        ("home", STATE_HOME, ["zone.home"], STATE_OFF),
-        ("away", STATE_NOT_HOME, [], STATE_ON),
+        ("at", STATE_HOME, ["zone.home"], STATE_OFF),
+        ("not-at", STATE_NOT_HOME, [], STATE_ON),
         ("unknown", STATE_UNKNOWN, [], STATE_OFF),
-        ("home", STATE_HOME, ["zone.home"], STATE_OFF),
+        ("at", STATE_HOME, ["zone.home"], STATE_OFF),
     ):
-        server.home_or_away[ANNA] = told
+        server.members_at_places[ANNA][HOME] = told
         await regular_refresh(hass, server)
         await eventually(lambda state=state: state_of(hass, ANNA_TRACKER) == state)  # type: ignore[misc]
         await hass.async_block_till_done()
@@ -92,12 +86,13 @@ async def test_everyone_out_is_about_those_who_share_it(
     """Olek, who never shared, counts for nothing. It is off when nobody shares."""
     assert state_of(hass, OLEK_TRACKER) is None
     for shared, everyone_out in (
-        ({ANNA: "away"}, STATE_ON),
-        ({ANNA: "away", OLEK: "home"}, STATE_OFF),
-        ({ANNA: "away", OLEK: "away"}, STATE_ON),
+        ({ANNA: "not-at"}, STATE_ON),
+        ({ANNA: "not-at", OLEK: "at"}, STATE_OFF),
+        ({ANNA: "not-at", OLEK: "unknown"}, STATE_OFF),
+        ({ANNA: "not-at", OLEK: "not-at"}, STATE_ON),
         ({}, STATE_OFF),
     ):
-        server.home_or_away = dict(shared)
+        server.members_at_places = {member: {HOME: state} for member, state in shared.items()}
         await regular_refresh(hass, server)
         await eventually(lambda state=everyone_out: state_of(hass, EVERYONE_OUT) == state)  # type: ignore[misc]
 
@@ -109,12 +104,12 @@ async def test_a_member_who_stops_sharing(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """The tracker goes at the next regular refresh, and no line in the log says so."""
-    server.home_or_away[OLEK] = "home"
+    server.members_at_places[OLEK] = {HOME: "at"}
     await regular_refresh(hass, server)
     await eventually(lambda: state_of(hass, OLEK_TRACKER) == STATE_HOME)
     caplog.clear()
 
-    del server.home_or_away[ANNA]
+    del server.members_at_places[ANNA]
     await regular_refresh(hass, server)
     await eventually(lambda: state_of(hass, ANNA_TRACKER) is None)
     await hass.async_block_till_done()
@@ -137,7 +132,7 @@ async def test_a_member_who_stopped_sharing_while_home_assistant_was_off(
     assert await hass.config_entries.async_setup(entry.entry_id)
     await eventually(lambda: state_of(hass, ANNA_TRACKER) == STATE_HOME)
     await hass.config_entries.async_unload(entry.entry_id)
-    server.home_or_away = {}
+    server.members_at_places = {}
 
     assert await hass.config_entries.async_setup(entry.entry_id)
     await eventually(lambda: state_of(hass, ANNA_TRACKER) is None)
@@ -154,7 +149,7 @@ async def test_a_server_that_goes_and_comes_back(
 
     await server.stop()
     await eventually(lambda: {state_of(hass, one) for one in all_of_it} == {STATE_UNAVAILABLE})
-    server.home_or_away[ANNA] = "away"
+    server.members_at_places[ANNA][HOME] = "not-at"
     await server.start()
 
     await eventually(lambda: state_of(hass, ANNA_TRACKER) == STATE_NOT_HOME)
@@ -174,7 +169,7 @@ async def test_the_ability_to_know_who_is_home(
     await eventually(lambda: entry.runtime_data.last_refetch_time is not None)
     await hass.async_block_till_done()
     assert shown(hass) == set()
-    assert server.requests["/api/v1/integrations/home-or-away"] == 0
+    assert server.requests["/api/v1/integrations/places"] == 0
 
     for given in (True, False, True):
         server.abilities["knowWhoIsHome"] = given
@@ -198,6 +193,8 @@ async def test_names_in_polish(
     }
     assert names == {
         "Anna",
+        "Villa Anna",
+        "Villa Przybycia i wyjścia",
         "The Kowalskis Wszyscy, którzy to udostępniają, są poza domem",
         "The Kowalskis Zdarzenia zadań",
         "The Kowalskis Zdarzenia obecności",

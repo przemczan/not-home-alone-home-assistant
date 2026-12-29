@@ -1,15 +1,15 @@
-# Family events, and home or away
+# Family events, places, and home or away
 
-What an automation can start from, with the attributes each event carries, and how
-a member shows as home or away. Late events are in
+What an automation can start from, with the attributes each event carries, how the
+family's places show, and how a member shows as home or away. Late events are in
 [staying up to date](staying-up-to-date.md#missed-events-at-most-2-minutes-old).
 
-## Two event entities
+## The event entities
 
-Both are on the family's device. Their types can be picked in the automation
-editor with the **Event received** trigger. They are unavailable only while the
-server can't be reached, and not when just the open tasks or home or away can't be
-read.
+Two are on the family's device, and each [place](#places) has one of its own. Their
+types can be picked in the automation editor with the **Event received** trigger. They
+are unavailable only while the server can't be reached, and not when just the open tasks
+or the places can't be read.
 
 ### Tasks
 
@@ -50,17 +50,29 @@ read.
 
 ### Home or away
 
-"Home or away events", in Polish "Zdarzenia obecności". Needs Know who is home.
+"Home or away events", in Polish "Zdarzenia obecności". Needs Know which places
+members are at, and a [home place](#the-home-place). The server tells only who
+arrives at and leaves a place, so the integration works these out for the home place:
 
-| Type | Name | Live event |
+| Type | Name | When |
 |---|---|---|
-| `got_home` | Member got home | `location.member-got-home` |
-| `left_home` | Member left home | `location.member-left-home` |
-| `everyone_out` | Everyone who shares it is out | `location.everyone-out` |
-| `first_one_home` | First one back home | `location.someone-home` |
+| `got_home` | Member got home | A member arrives there |
+| `left_home` | Member left home | A member leaves it |
+| `everyone_out` | Everyone who shares it is out | A member leaves it, and now everyone who shares it is known to be out |
+| `first_one_home` | First one back home | A member arrives, and just before that everyone who shares it was known to be out |
 
 `member_id` and `member_name` are on all but `everyone_out`. The trackers are
 refreshed before the event is sent, so an automation sees them as they are.
+
+- **One unknown member** keeps `everyone_out` and `first_one_home` from being sent.
+- **Only an arrival or a departure makes an event.** None comes from a member who
+  changes their choice or becomes unknown, nor from picking another home place.
+- **Each is judged on who was home just before it.** An answer may already hold what an
+  event tells, so a new answer is shown at once, but events are judged on it only after
+  1 second without one ([decision
+  0009](decisions/0009-places-and-the-home-you-pick.md)).
+- After a start, or when no answer confirmed who is home for 10 minutes, everyone
+  counts as unknown for this until the next answer.
 
 **Someone who stopped sharing** by the time of that read starts nothing. Once a read
 finds that the member of the last event stopped, `member_id` and `member_name` are
@@ -69,6 +81,19 @@ taken out of it, also when Home Assistant remembers it from before it started.
 **An event can come up to 30 minutes after the member got home or left,** when the
 phone sent its position late. The server sends none for an older position, and
 doesn't say how old it was, so the integration can't tell. The guide says so.
+
+### Arrivals and departures
+
+"Arrivals and departures", in Polish "Przybycia i wyjścia", on each place's device,
+such as `event.school_arrivals_and_departures`. Needs Know which places members are at.
+
+| Type | Name | Live event |
+|---|---|---|
+| `arrived` | Member arrived | `location.member-arrived-at-place` |
+| `left` | Member left | `location.member-left-place` |
+
+Both carry `member_id` and `member_name`. What is said above about someone who
+stopped sharing, and about late events, holds here too.
 
 ## What the trigger can't do
 
@@ -98,22 +123,68 @@ conditions:
 - Use Event received, not a state trigger: it doesn't start when the entity comes
   back from unavailable.
 
+## Places
+
+A parent ticks places for connections in NotHomeAlone, and each member chooses whether
+connections may know when they are there. `/api/v1/integrations/places` gives both.
+
+- **Each ticked place is a device,** named after the place, under the family. It has
+  its [arrivals and departures](#arrivals-and-departures), and a binary sensor for
+  each member who shares it, named after the member, such as
+  `binary_sensor.school_anna`.
+
+| `state` | The sensor reads | In Polish |
+|---|---|---|
+| `at` | At the place | Na miejscu |
+| `not-at` | Not there | Nie ma |
+| `unknown` | Unknown | Nieznany |
+
+- **Several can be on at once,** as places can overlap.
+- **A rename** in NotHomeAlone renames the device and keeps its entities and their
+  ids, as they are made from the place's id.
+- **A place that is unticked or deleted** takes its device and entities away within
+  5 minutes. Ticked again, it comes back with the settings it had.
+- A place that isn't ticked is never in the answer, so nothing hints at it.
+
+## The home place
+
+The server doesn't say which place is home. **The user picks it,** in **Settings ›
+Devices & services › NotHomeAlone › Configure**: one of the ticked places, or "No
+place". It is kept by its id, so a rename changes nothing.
+
+- **Suggested:** the place picked before, or the only one ticked. With more, none is,
+  and a place's name is never gone by.
+- **With no home place** every tracker is unknown, never away, and no home or away
+  event is sent. The places themselves work all the same.
+
+A repair in Home Assistant says what to do, one at a time for each family:
+
+| Repair | When | Goes away |
+|---|---|---|
+| Update the NotHomeAlone server | The server has no places | When it has them |
+| Pick the home place | Places are ticked and nothing was picked yet | Once one, or "No place", is picked |
+| The home place is gone | The picked one was unticked or deleted | Once another is picked, or it is ticked again |
+
+**A server without places** answers 404. The trackers then stay for the members who
+share it, read from `home-or-away`, and are unknown, as is "Everyone who shares it is
+out". Everything else works. Places are asked for again every 5 minutes, so nothing
+has to be done here once the server is updated, except picking the home place.
+
 ## Each member's home or away
 
-- **A device tracker for each member in the answer** of
-  `/api/v1/integrations/home-or-away`, on the member's device, with no category so
-  that it shows beside other presence.
+- **A device tracker for each member who shares it**, on the member's device, with no
+  category so that it shows beside other presence.
 
-| `state` | The tracker's `in_zones` | Reads |
+| At the home place | The tracker's `in_zones` | Reads |
 |---|---|---|
-| `home` | `[zone.home]` | Home |
-| `away` | an empty list | Away |
-| `unknown` | none, and no coordinates | Unknown |
+| `at` | `[zone.home]` | Home |
+| `not-at` | an empty list | Away |
+| `unknown`, or no home place | none, and no coordinates | Unknown |
 
 - **No position:** no coordinates, accuracy, place name, time or reason, in any
   attribute, log or diagnostics.
-- "Home" is the place a Parent marked in NotHomeAlone. Home Assistant's home zone
-  only stands for it.
+- "Home" is the [home place](#the-home-place). Home Assistant's home zone only
+  stands for it.
 - **A person** in Home Assistant linked to the tracker follows home and away. It
   skips an unknown tracker, so it is unknown when it has no other.
 - **Unavailable** while the server can't be reached, never the last known state.
@@ -125,10 +196,10 @@ conditions:
 
 ## Everyone who shares it is out
 
-A binary sensor on the family's device, in Polish "Wszyscy, którzy to
-udostępniają, są poza domem". It is on when the server's `everyoneOut` is true: at
-least one member shares, and every one of them is away. Off means that someone is
-home, that someone is unknown, or that nobody shares.
+A binary sensor on the family's device, in Polish "Wszyscy, którzy to udostępniają, są
+poza domem". It is on when at least one member shares it and every one of them is away
+from the [home place](#the-home-place). Off means that someone is home, that someone is
+unknown, or that nobody shares. With no home place it is unknown.
 
 **It covers only members who share it. Don't lock up or set an alarm on it, or on
 its event** ([spec](spec.md#never-a-safety-device)).

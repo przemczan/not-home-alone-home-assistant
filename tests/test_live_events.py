@@ -149,7 +149,7 @@ async def test_age_is_by_the_clock_of_the_server(
     await server.send_event(ITEM_ADDED, ago=timedelta(minutes=5))
 
     await eventually(lambda: len(part.events) == 2)
-    ages = [part.coordinator.age_of(event) for event in part.events]
+    ages = [part.coordinator.age_of(event.occurred_at) for event in part.events]
     # `Date` has whole seconds.
     for age, expected in zip(ages, (timedelta(), timedelta(minutes=5)), strict=True):
         assert age is not None

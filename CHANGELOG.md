@@ -3,6 +3,48 @@
 What each version changes for a family. A version's part is the text of its release
 ([how](docs/checks-and-releases.md#making-a-release)).
 
+## 2.0.0
+
+Home Assistant now shows which of your family's places each member is at, and you pick
+which place is home.
+
+**After you update**
+
+1. Update your NotHomeAlone server to 1.30.0 or later. That one wasn't out yet on
+   2026-12-29.
+2. In **Settings › Devices & services › NotHomeAlone › Configure**, pick your home. If
+   only one place is ticked, it is chosen already.
+
+Until you do both, members show as unknown, never away, and automations about home don't
+start. Home Assistant reminds you under **Settings › System › Repairs**. Everything else
+works, also with NotHomeAlone 1.29.0. Your dashboards, people and automations stay as they
+are.
+
+**New**
+
+- **Each place that a parent ticked** in NotHomeAlone is a device. It shows whether each
+  member who shares it is there.
+- **Automations can start** when someone arrives at or leaves one, such as school.
+- **A place's new name** changes nothing in your automations. A place that is unticked or
+  deleted goes from Home Assistant.
+- The guide is in Polish too, and has an example with a place.
+
+**Changed**
+
+- **You pick your home here,** as NotHomeAlone no longer marks one of the places as Home.
+- **"Everyone who shares it is out" and "First one back home"** are worked out by the
+  integration for that place. If it isn't known where one member is, neither comes.
+- In NotHomeAlone, the permission **Know who is home** is now called **Know which places
+  members are at**.
+
+The
+[guide](https://github.com/przemczan/not-home-alone-home-assistant/blob/main/docs/guide.md#pick-your-home)
+shows how to pick your home.
+
+It needs Home Assistant 2026.11.0 or later. Places were tried only in automatic tests so
+far, not with a real Home Assistant and server. If something is wrong,
+[tell us](https://github.com/przemczan/not-home-alone-home-assistant/issues).
+
 ## 1.0.0
 
 Your NotHomeAlone family in Home Assistant. It does the same as 0.2.0. From now on, a

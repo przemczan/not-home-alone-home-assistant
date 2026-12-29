@@ -6,7 +6,11 @@ from string import Formatter
 from typing import Any
 
 from custom_components.nothomealone.action_messages import ActionMessage
-from custom_components.nothomealone.event import _HOME_OR_AWAY_EVENT_TYPES, _TASK_EVENT_TYPES
+from custom_components.nothomealone.event import (
+    _HOME_OR_AWAY_EVENT_TYPES,
+    _PLACE_EVENT_TYPES,
+    _TASK_EVENT_TYPES,
+)
 
 TRANSLATIONS = Path(__file__).parent.parent / "custom_components" / "nothomealone" / "translations"
 
@@ -60,6 +64,7 @@ def test_each_family_event_has_a_name() -> None:
     for entity, event_types in (
         ("task_events", _TASK_EVENT_TYPES),
         ("home_or_away_events", _HOME_OR_AWAY_EVENT_TYPES),
+        ("place_events", _PLACE_EVENT_TYPES),
     ):
         path = f"entity.event.{entity}.state_attributes.event_type.state."
         named = {key.removeprefix(path) for key in by_path if key.startswith(path)}

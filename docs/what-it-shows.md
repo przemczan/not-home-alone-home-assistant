@@ -1,8 +1,8 @@
 # What it shows
 
 The calendar, the shopping lists and the open tasks, all on the family's device
-and all read-only. Home or away is in
-[its own file](events-and-home-or-away.md#each-members-home-or-away).
+and all read-only. Places, and home or away, are in
+[their own file](events-and-home-or-away.md#places).
 
 | In Home Assistant | Name | Polish name | Needs |
 |---|---|---|---|

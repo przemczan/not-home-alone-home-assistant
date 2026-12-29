@@ -14,16 +14,16 @@ from .shared_module import SharedModule
 
 
 class ModuleEntity[ModuleT: SharedModule[Any]](Entity):
-    """Shows something of a module, on the device of the family or a member."""
+    """Shows something of a module, on the device of the family, a member or a place."""
 
     _attr_has_entity_name = True
     _attr_should_poll = False
 
-    def __init__(self, module: ModuleT, unique_id: str, member_id: str | None = None) -> None:
-        """Take what it shows, and whose device it is on instead of the family's."""
+    def __init__(self, module: ModuleT, unique_id: str, on: str | None = None) -> None:
+        """Take what it shows, and the member or place whose device it is on, by their id."""
         self._module = module
         self._attr_unique_id = unique_id
-        device_id = member_id or module.coordinator.data.connection.family_id
+        device_id = on or module.coordinator.data.connection.family_id
         self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, device_id)})
 
     @property
@@ -110,3 +110,8 @@ def _async_keep(
 
     update()
     coordinator.config_entry.async_on_unload(module.async_add_listener(update))
+
+
+def place_unique_id(family_id: str, *parts: str) -> str:
+    """Give the unique id of an entity of a place, or what all of theirs start with."""
+    return "_".join((family_id, "place", *parts)) if parts else f"{family_id}_place_"

@@ -1,6 +1,7 @@
 # 0003: Home or away is a device tracker with no coordinates
 
-Agreed on 2026-12-26.
+Agreed on 2026-12-26. Since [0009](0009-places-and-the-home-you-pick.md) home is the place
+that the user picks.
 
 **Decision.** Each member who shares it has a `TrackerEntity`: home is
 `[zone.home]`, away is an empty list, unknown is neither zones nor coordinates.

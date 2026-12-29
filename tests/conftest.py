@@ -10,11 +10,11 @@ from homeassistant.const import CONF_ADDRESS, CONF_TOKEN
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.nothomealone import const, shared_module
-from custom_components.nothomealone.const import DOMAIN
+from custom_components.nothomealone import const, shared_module, shared_places
+from custom_components.nothomealone.const import CONF_HOME_PLACE, DOMAIN
 from custom_components.nothomealone.server import api, live_events, waits
 
-from .fake_server import FAMILY_ID, TOKEN, FakeServer
+from .fake_server import ANNA, FAMILY_ID, HOME, TOKEN, FakeServer
 from .helpers import eventually
 
 
@@ -27,6 +27,7 @@ def _set_up_home_assistant(enable_custom_integrations: None, socket_enabled: Non
 def _quick_waits(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(waits, "WAITS_SECONDS", (0.02,))
     monkeypatch.setattr(shared_module, "WAIT_FOR_MORE_EVENTS_SECONDS", 0.05)
+    monkeypatch.setattr(shared_places, "WAIT_FOR_MORE_EVENTS_SECONDS", 0.05)
     monkeypatch.setattr(const, "READ_TASK_AGAIN_SECONDS", 0.05)
     monkeypatch.setattr(api, "WAITS_BETWEEN_TRIES_SECONDS", (0.02, 0.02))
 
@@ -74,6 +75,14 @@ def entry(hass: HomeAssistant, server: FakeServer) -> MockConfigEntry:
     )
     config_entry.add_to_hass(hass)
     return config_entry
+
+
+@pytest.fixture
+def anna_is_home(hass: HomeAssistant, server: FakeServer, entry: MockConfigEntry) -> None:
+    """Have a home picked, whose name says nothing, and Anna there, who is the one to share it."""
+    server.places = {HOME: "Villa"}
+    server.members_at_places = {ANNA: {HOME: "at"}}
+    hass.config_entries.async_update_entry(entry, options={CONF_HOME_PLACE: HOME})
 
 
 @pytest.fixture

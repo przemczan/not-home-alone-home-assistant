@@ -20,7 +20,7 @@ from custom_components.nothomealone.server.errors import (
 )
 from custom_components.nothomealone.server.event_types import (
     CALENDAR_EVENTS,
-    HOME_OR_AWAY_EVENTS,
+    PLACE_EVENTS,
     SHOPPING_LIST_EVENTS,
     TASK_EVENTS,
 )
@@ -68,7 +68,7 @@ async def test_each_member_is_a_device(
     anna = registry.async_get_device_by_identifier((DOMAIN, ANNA), connected.entry_id)
 
     assert family is not None
-    assert (family.name, family.sw_version) == ("The Kowalskis", "1.29.0")
+    assert (family.name, family.sw_version) == ("The Kowalskis", "1.30.0")
     assert family.configuration_url == server.address
     assert anna is not None
     assert (anna.name, anna.via_device_id) == ("Anna", family.id)
@@ -138,7 +138,7 @@ async def test_a_permission_taken_away_and_given_back(
 ) -> None:
     """The parts hear of it, a new subscription is sent, and nothing restarts."""
     coordinator = connected.runtime_data
-    everything = CALENDAR_EVENTS | SHOPPING_LIST_EVENTS | TASK_EVENTS | HOME_OR_AWAY_EVENTS
+    everything = CALENDAR_EVENTS | SHOPPING_LIST_EVENTS | TASK_EVENTS | PLACE_EVENTS
     assert server.subscribed_events == everything
     heard: list[frozenset[Module]] = []
     coordinator.async_add_listener(lambda: heard.append(coordinator.data.connection.modules))
@@ -325,26 +325,44 @@ async def test_diagnostics_hold_no_personal_details(
         connected.runtime_data.open_tasks,
     ):
         await module.async_read_everything()
+    server.places = {"place-secret": "Therapist"}
+    await connected.runtime_data.places.async_read_everything()
     diagnostics = await async_get_config_entry_diagnostics(hass, connected)
 
     text = json.dumps(diagnostics)
-    for secret in (TOKEN, server.address, "127.0.0.1", FAMILY_ID, "Kowalski", *server.members):
+    for secret in (
+        TOKEN,
+        server.address,
+        "127.0.0.1",
+        FAMILY_ID,
+        "Kowalski",
+        "place-secret",
+        *server.members,
+    ):
         assert secret not in text
-    for name in (*server.members.values(), "Zosia", "Secret presents", "Call the doctor"):
+    for name in (
+        *server.members.values(),
+        "Zosia",
+        "Therapist",
+        "Secret presents",
+        "Call the doctor",
+    ):
         assert name not in text
     integration = await async_get_integration(hass, DOMAIN)
-    assert diagnostics["versions"] == {"integration": str(integration.version), "server": "1.29.0"}
+    assert diagnostics["versions"] == {"integration": str(integration.version), "server": "1.30.0"}
     assert diagnostics["counts"] == {
         "members": 2,
         "calendar": 1,
         "shopping_lists": 1,
         "open_tasks": 1,
+        "places": 1,
     }
+    assert diagnostics["home_place"] == {"picked": False, "known": False}
     assert diagnostics["modules_available"] == {
         "calendar": True,
         "shopping-list": True,
         "tasks": True,
-        "home-or-away": True,
+        "places": True,
     }
     assert diagnostics["live_events"] == {"subscribed": True, "last_catch_up": "none"}
     assert diagnostics["available"] is True

@@ -1,7 +1,7 @@
 """Diagnostics of a connected family.
 
 Families post these in public, so only what is listed here goes in: no address, token, id or name
-(docs/connecting.md#the-token-and-personal-details). Nor how many members share home or away.
+(docs/connecting.md#the-token-and-personal-details). Nor how many members share where they are.
 """
 
 from dataclasses import asdict
@@ -22,6 +22,7 @@ async def async_get_config_entry_diagnostics(
     """Tell how the connection is."""
     coordinator = entry.runtime_data
     connection = coordinator.data.connection
+    places = coordinator.places.content
     integration = await async_get_integration(hass, DOMAIN)
     return {
         "versions": {
@@ -37,6 +38,11 @@ async def async_get_config_entry_diagnostics(
             "calendar": _count(coordinator.calendar),
             "shopping_lists": _count(coordinator.shopping_lists),
             "open_tasks": _count(coordinator.open_tasks),
+            "places": None if places is None else len(places.names),
+        },
+        "home_place": {
+            "picked": coordinator.places.home_place_id is not None,
+            "known": coordinator.places.who_is_home is not None,
         },
         "modules_available": {
             module.key: module.available for module in coordinator.shared_modules

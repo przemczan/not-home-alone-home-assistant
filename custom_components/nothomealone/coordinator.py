@@ -32,12 +32,8 @@ from .server.live_events import LiveEvents
 from .server.models import CatchUp, LiveEvent, Member, ThisConnection
 from .server.waits import GrowingWaits
 from .shared_module import SharedModule
-from .shared_modules import (
-    SharedCalendar,
-    SharedHomeOrAway,
-    SharedOpenTasks,
-    SharedShoppingLists,
-)
+from .shared_modules import SharedCalendar, SharedOpenTasks, SharedShoppingLists
+from .shared_places import SharedPlaces
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -66,7 +62,7 @@ class FamilyCoordinator(TimestampDataUpdateCoordinator[Family]):
     - `data` says what the connection may reach. `async_add_listener` tells when that, the members
       or `available` changed. A part whose read is refused for a missing permission calls
       `async_request_refresh`.
-    - `calendar`, `shopping_lists`, `open_tasks` and `home_or_away` hold what is shown.
+    - `calendar`, `shopping_lists`, `open_tasks` and `places` hold what is shown.
     - `async_subscribe_events` and `async_subscribe_refetch` tell what happens on the server.
     """
 
@@ -100,17 +96,22 @@ class FamilyCoordinator(TimestampDataUpdateCoordinator[Family]):
         self.calendar = SharedCalendar(self)
         self.shopping_lists = SharedShoppingLists(self)
         self.open_tasks = SharedOpenTasks(self)
-        self.home_or_away = SharedHomeOrAway(self)
+        self.places = SharedPlaces(self)
 
     @property
     def shared_modules(self) -> tuple[SharedModule[Any], ...]:
         """Everything that is held of what the connection may reach."""
-        return (self.calendar, self.shopping_lists, self.open_tasks, self.home_or_away)
+        return (self.calendar, self.shopping_lists, self.open_tasks, self.places)
 
     @property
     def available(self) -> bool:
         """Whether what is known is up to date. Entities are unavailable while it isn't."""
         return self.last_update_success and not self._live_events_lost
+
+    @property
+    def holds_events_back(self) -> bool:
+        """Whether events wait, as what is known isn't up to date or is being read again."""
+        return self._refetching is not None or not self.available
 
     @callback
     def async_start(self) -> None:
@@ -147,9 +148,9 @@ class FamilyCoordinator(TimestampDataUpdateCoordinator[Family]):
         super().async_update_listeners()
         self._pass_on_held_events()
 
-    def age_of(self, event: LiveEvent) -> timedelta | None:
-        """Tell how old an event is by the server's clock, or None when that isn't known."""
-        return self.api.clock.age_of(event.occurred_at)
+    def age_of(self, moment: datetime) -> timedelta | None:
+        """Tell how long ago it was by the server's clock, or None when that isn't known."""
+        return self.api.clock.age_of(moment)
 
     async def _async_setup(self) -> None:
         """Make sure that the token goes to a NotHomeAlone server."""
@@ -254,7 +255,7 @@ class FamilyCoordinator(TimestampDataUpdateCoordinator[Family]):
 
     @callback
     def _pass_on_held_events(self) -> None:
-        if self._refetching is not None or not self.available:
+        if self.holds_events_back:
             return
         held, self._held_events = self._held_events, []
         for event in held:

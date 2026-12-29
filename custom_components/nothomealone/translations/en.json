@@ -55,10 +55,36 @@
       "reconfigure_successful": "The new address works."
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Pick your home",
+        "description": "Which of the family's places is the home that Home Assistant is in? Members are shown as home or away by it. Only places that a parent ticked for connections in NotHomeAlone are here.",
+        "data": {
+          "home_place_id": "Home"
+        },
+        "data_description": {
+          "home_place_id": "Without a place, it is unknown who is home."
+        }
+      }
+    },
+    "abort": {
+      "places_not_read": "The family's places can't be read now. Check that the family is connected, then try again.",
+      "may_not_know_places": "This connection may not know which places members are at. An admin can allow it in NotHomeAlone's Settings › Integrations.",
+      "server_without_places": "The NotHomeAlone server must be updated first. Places need version {oldest} or later.",
+      "no_place_ticked": "No place is ticked for connections. A parent ticks it in the place's form in NotHomeAlone. Then try again."
+    }
+  },
   "entity": {
     "binary_sensor": {
       "everyone_out": {
         "name": "Everyone who shares it is out"
+      },
+      "member_at_place": {
+        "state": {
+          "on": "At the place",
+          "off": "Not there"
+        }
       }
     },
     "calendar": {
@@ -93,6 +119,18 @@
               "left_home": "Member left home",
               "everyone_out": "Everyone who shares it is out",
               "first_one_home": "First one back home"
+            }
+          }
+        }
+      },
+      "place_events": {
+        "name": "Arrivals and departures",
+        "state_attributes": {
+          "event_type": {
+            "name": "Event",
+            "state": {
+              "arrived": "Member arrived",
+              "left": "Member left"
             }
           }
         }
@@ -176,6 +214,20 @@
     },
     "not_confirmed": {
       "message": "NotHomeAlone didn't confirm it. It may have been done all the same."
+    }
+  },
+  "issues": {
+    "server_needs_update": {
+      "title": "Update the NotHomeAlone server of {family}",
+      "description": "This version of the integration needs NotHomeAlone {oldest} or later to know who is home. Until the server is updated, members are shown as unknown, and automations about home don't start. Everything else works.\n\nOnce the server is updated, pick your home place in Settings › Devices & services › NotHomeAlone › Configure."
+    },
+    "pick_home_place": {
+      "title": "Pick the home place of {family}",
+      "description": "NotHomeAlone now tells which family places each member is at, and you say which of them is home. Until you do, members are shown as unknown, and automations about home don't start.\n\nPick it in Settings › Devices & services › NotHomeAlone › Configure. If no place is your home, pick No place there."
+    },
+    "home_place_gone": {
+      "title": "The home place of {family} is gone",
+      "description": "The place you picked as home was deleted in NotHomeAlone, or isn't ticked for connections any more. Members are shown as unknown, and automations about home don't start.\n\nPick another place in Settings › Devices & services › NotHomeAlone › Configure, or have a parent tick the place again."
     }
   },
   "services": {
@@ -262,6 +314,11 @@
         "low": "Low",
         "medium": "Medium",
         "high": "High"
+      }
+    },
+    "home_place": {
+      "options": {
+        "no_place": "No place"
       }
     }
   }

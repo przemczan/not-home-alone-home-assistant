@@ -8,12 +8,14 @@ It shows, only to look at:
 - **Calendar:** the family's shared events and birthdays.
 - **Shopping lists:** a to-do list for each shared list, with what is bought as done.
 - **Open tasks:** a to-do list with due dates and who each task is given to.
-- **Home or away:** a device tracker for each member who chose to share it, on the
-  member's own device and never with a position, and whether everyone who shares it is
-  out.
+- **Family places:** who is at each place that a parent ticked, for members who chose to
+  share it, and never with a position.
+- **Home or away:** you pick which of the places is home. Each of those members then has a
+  device tracker, and one sensor tells whether everyone who shares it is out.
 
 Automations can start, without writing code, from **task events**, such as a chore
-approved, and from **home or away events**, such as a member getting home
+approved, from a member **getting home or leaving**, and from one **arriving at or leaving
+another place**, such as school
 ([more](docs/events-and-home-or-away.md)).
 
 Automations can also **send a notification** to chosen members or everyone, and
@@ -29,7 +31,8 @@ view is left out ([more](docs/what-it-shows.md)). Each member is a device too.
 automations to copy.
 
 It needs **Home Assistant 2026.11.0** and **NotHomeAlone 1.29.0**, or later. Take
-Home Assistant 2026.12.2 or later: it fixes a critical security flaw.
+Home Assistant 2026.12.2 or later: it fixes a critical security flaw. Places, and who is
+home, need NotHomeAlone 1.30.0 or later.
 
 <!-- ha-marketplace:exclude-start -->
 

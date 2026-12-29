@@ -47,6 +47,21 @@ what was typed.
 `{release}` comes from `/api/meta`, and `{oldest}` is
 [`OLDEST_SERVER_VERSION`](spec.md#supported-versions).
 
+## Picking the home place
+
+**Configure** in the family's menu asks which of the family's places is home
+([how it is used](events-and-home-or-away.md#the-home-place)). It asks the server for the
+places each time, so a new tick shows at once, and says why when there is nothing to pick:
+
+| When | Message |
+|---|---|
+| The places can't be read, such as without a connection | "The family's places can't be read now. Check that the family is connected, then try again." |
+| The ability isn't given | "This connection may not know which places members are at. An admin can allow it in NotHomeAlone's Settings › Integrations." |
+| The server has no places | "The NotHomeAlone server must be updated first. Places need version {oldest} or later." |
+| No place is ticked | "No place is ticked for connections. A parent ticks it in the place's form in NotHomeAlone. Then try again." |
+
+Here `{oldest}` is [`OLDEST_SERVER_VERSION_WITH_PLACES`](spec.md#supported-versions).
+
 ## When the token is ended
 
 - **How it shows:** a 401 from any request, a 401 when the socket opens, or the
@@ -86,7 +101,7 @@ and refuses another family.
 | Calendar | The calendar |
 | Shopping list | Every shopping list |
 | Tasks | The open tasks, and the event entity for tasks |
-| Know who is home | Every tracker, the event entity for home or away, and "Everyone who shares it is out" |
+| Know which places members are at | Every [place](events-and-home-or-away.md#places), every tracker, the event entity for home or away, and "Everyone who shares it is out" |
 | Send notifications, or Create tasks | Nothing. The [action](actions.md#when-it-fails) stays, and says why it can't |
 
 - **A change is noticed** within 5 minutes, at the
@@ -98,7 +113,7 @@ and refuses another family.
 - **A module the family switched off** answers 404 `module-switched-off`, while
   `this-connection` still lists it. It is treated as missing, and asked for again
   at each regular refresh. Location switched off isn't the same: everyone who
-  shares becomes unknown.
+  shares becomes unknown, at every place.
 
 ## The token and personal details
 
@@ -106,6 +121,7 @@ and refuses another family.
   never in a log, an error or diagnostics.
 - **Diagnostics** hold versions, what the connection may reach, counts, the state
   of the socket and the times of the last refreshes. The address, token, ids,
-  names, titles and texts are left out, and so is who is home.
+  names, titles and texts are left out, and so is who is home. Of places they hold how
+  many there are, and whether a home place is picked and still there.
 - Over `http://` anyone on the network could read the token. The form's help says
   to use it at home only.

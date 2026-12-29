@@ -1,4 +1,6 @@
-"""The family's and its members' devices (docs/spec.md#devices)."""
+"""The devices of the family, its members and its places (docs/spec.md#devices)."""
+
+from collections.abc import Iterable, Mapping
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_ADDRESS
@@ -10,6 +12,7 @@ from .server.models import Member, ThisConnection
 
 # By this the actions' fields offer the members' devices and not the family's (services.yaml).
 MEMBER_MODEL_ID = "member"
+_PLACE_MODEL_ID = "place"
 
 
 @callback
@@ -22,7 +25,7 @@ def async_update_devices(
     """Make the devices those of the family and its members now.
 
     The members must be the whole list, as the device of anyone who isn't in it goes, also of one
-    who left while Home Assistant was off.
+    who left while Home Assistant was off. The places' are left to `async_update_place_devices`.
     """
     registry = dr.async_get(hass)
     family = registry.async_get_or_create(
@@ -45,12 +48,50 @@ def async_update_devices(
             via_device_id=family.id,
         )
         kept.add(device.id)
-    for device_id in [
-        device.id
-        for device in dr.async_entries_for_config_entry(registry, entry.entry_id)
-        if device.id not in kept
-    ]:
-        registry.async_remove_device(device_id)
+    _remove_devices(
+        registry,
+        [
+            device
+            for device in dr.async_entries_for_config_entry(registry, entry.entry_id)
+            if device.id not in kept and device.model_id != _PLACE_MODEL_ID
+        ],
+    )
+
+
+@callback
+def async_update_place_devices(
+    hass: HomeAssistant, entry: ConfigEntry, family_id: str, names: Mapping[str, str]
+) -> None:
+    """Make the places' devices those of the ticked places, whose names are given by their ids.
+
+    A place that isn't ticked any more takes its device away, and with it its entities.
+    """
+    registry = dr.async_get(hass)
+    family = registry.async_get_device_by_identifier((DOMAIN, family_id), entry.entry_id)
+    kept = {
+        registry.async_get_or_create(
+            config_entry_id=entry.entry_id,
+            identifiers={(DOMAIN, place_id)},
+            name=name,
+            manufacturer=NAME,
+            model_id=_PLACE_MODEL_ID,
+            via_device_id=None if family is None else family.id,
+        ).id
+        for place_id, name in names.items()
+    }
+    _remove_devices(
+        registry,
+        [
+            device
+            for device in dr.async_entries_for_config_entry(registry, entry.entry_id)
+            if device.id not in kept and device.model_id == _PLACE_MODEL_ID
+        ],
+    )
+
+
+def _remove_devices(registry: dr.DeviceRegistry, devices: Iterable[dr.DeviceEntry]) -> None:
+    for device in devices:
+        registry.async_remove_device(device.id)
 
 
 def member_id_of(device: dr.AnyDeviceEntry) -> str | None:

@@ -1,4 +1,4 @@
-"""What the integration holds of one module or of home or away, and when that is read again.
+"""What the integration holds of one module or of the places, and when that is read again.
 
 docs/staying-up-to-date.md says when, and docs/connecting.md#what-it-may-reach what is left out.
 """
@@ -34,7 +34,7 @@ _LOGGER = logging.getLogger(__name__)
 
 
 class SharedModule[ContentT](ABC):
-    """The shared items of one module, or home or away, which stands for one too.
+    """The shared items of one module, or the places, which stand for one too.
 
     `content` is None until it was read, and while the module is `missing`. A read that failed
     leaves it as it was, and turns `available` off.
@@ -45,6 +45,8 @@ class SharedModule[ContentT](ABC):
     event_types: frozenset[str]
     # Whether it is read at each regular refresh, and not only when a read failed.
     read_at_regular_refresh = False
+    # Whether an answer isn't used when an event came while it was read, as it may be from before.
+    drops_answers_older_than_an_event = False
 
     def __init__(self, coordinator: FamilyCoordinator) -> None:
         """Take the family it is of."""
@@ -168,6 +170,10 @@ class SharedModule[ContentT](ABC):
                 self._events = events + self._events
                 raise
             else:
+                if self.drops_answers_older_than_an_event and self._events:
+                    # The event that came has the next read waiting already.
+                    self._events = events + self._events
+                    return
                 self._worked(content)
             self._tell_listeners()
             if not self.missing:

@@ -13,7 +13,7 @@ from custom_components.nothomealone.server.errors import (
     PermissionMissingError,
     UnexpectedAnswerError,
 )
-from custom_components.nothomealone.server.home_or_away import HomeOrAway, WhoIsHome
+from custom_components.nothomealone.server.places import AtPlace, Places
 
 from .fake_server import ANNA, OLEK, TOKEN, FakeServer
 from .module_items import (
@@ -130,20 +130,36 @@ async def test_reads_one_task(server: FakeServer, api: NotHomeAloneApi) -> None:
     assert await api.task("gone") is None
 
 
-async def test_reads_who_is_home(server: FakeServer, api: NotHomeAloneApi) -> None:
-    """Only who shares it is in the answer, and a state that isn't known makes it unusable."""
-    server.home_or_away = {ANNA: "away", OLEK: "unknown"}
-    assert await api.who_is_home() == WhoIsHome(
-        {ANNA: HomeOrAway.AWAY, OLEK: HomeOrAway.UNKNOWN}, everyone_out=False
+async def test_reads_the_places(server: FakeServer, api: NotHomeAloneApi) -> None:
+    """Who is at each ticked place. A state nobody knows isn't guessed."""
+    server.places = {"p1": "Home", "p2": "School"}
+    server.members_at_places = {ANNA: {"p1": "not-at", "p2": "at"}, OLEK: {"p1": "unknown"}}
+    places = await api.places()
+    assert places == Places(
+        names={"p1": "Home", "p2": "School"},
+        members={
+            ANNA: {"p1": AtPlace.NOT_AT, "p2": AtPlace.AT},
+            OLEK: {"p1": AtPlace.UNKNOWN, "p2": AtPlace.UNKNOWN},
+        },
     )
+    assert places.who_is_at("p2") == {ANNA: AtPlace.AT, OLEK: AtPlace.UNKNOWN}
+    assert places.who_is_at("unticked") is None
+    assert places.who_is_at(None) is None
 
-    server.home_or_away = {ANNA: "at-school"}
+    server.members_at_places = {ANNA: {"p1": "nearby"}}
     with pytest.raises(UnexpectedAnswerError):
-        await api.who_is_home()
+        await api.places()
 
     server.abilities["knowWhoIsHome"] = False
     with pytest.raises(PermissionMissingError):
-        await api.who_is_home()
+        await api.places()
+
+
+async def test_a_server_from_before_the_places(server: FakeServer, api: NotHomeAloneApi) -> None:
+    """It tells who shares it, and what it says of home or away is left alone."""
+    server.places = None
+    server.home_or_away = {ANNA: "away"}
+    assert await api.places() == Places(names={}, members={ANNA: {}}, server_too_old=True)
 
 
 async def test_tells_why_a_module_cannot_be_read(server: FakeServer, api: NotHomeAloneApi) -> None:

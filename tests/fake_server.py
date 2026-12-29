@@ -22,6 +22,8 @@ TOKEN_ENDED_CLOSE_CODE = 4401
 
 ANNA = "member-anna"
 OLEK = "member-olek"
+HOME = "place-home"
+SCHOOL = "place-school"
 
 
 class FakeServer:
@@ -30,7 +32,7 @@ class FakeServer:
     def __init__(self) -> None:
         """Start as a server where everything works."""
         self.tokens = {TOKEN}
-        self.release = "1.29.0"
+        self.release = "1.30.0"
         self.family_id = FAMILY_ID
         self.family_name: str | None = "The Kowalskis"
         self.members = {ANNA: "Anna", OLEK: "Olek"}
@@ -49,8 +51,13 @@ class FakeServer:
         self.members_without_tasks: set[str] = set()
         # How many of the next answers get lost on the way, after it did what it was asked.
         self.answers_to_lose = 0
-        # `home`, `away` or `unknown` for each member who chose to share it.
+        # What a server from before the places says: `home`, `away` or `unknown` for each member who
+        # chose to share it.
         self.home_or_away: dict[str, str] = {}
+        # The ticked places' names by id, and `at`, `not-at` or `unknown` by member and place. With
+        # no places at all (None) it is a server from before them.
+        self.places: dict[str, str] | None = {}
+        self.members_at_places: dict[str, dict[str, str]] = {}
         # How far its clock is from this computer's.
         self.clock_ahead = timedelta()
         # What it answers instead, by path. A path that isn't there yet makes an older server.
@@ -103,6 +110,7 @@ class FakeServer:
         app.router.add_get("/api/v1/tasks", self._tasks)
         app.router.add_get("/api/v1/tasks/{task_id}", self._task)
         app.router.add_get("/api/v1/integrations/home-or-away", self._home_or_away)
+        app.router.add_get("/api/v1/integrations/places", self._places)
         app.router.add_get("/api/v1/events", self._live_events)
         app.router.add_post("/api/v1/integrations/notifications", self._send_notification)
         app.router.add_post("/api/v1/integrations/tasks", self._create_task)
@@ -285,6 +293,27 @@ class FakeServer:
             },
             ability="knowWhoIsHome",
         )
+
+    async def _places(self, request: web.Request) -> web.Response:
+        if self.places is None:
+            return await self._answer(request, None)
+        answer = {
+            "places": [
+                {"id": place_id, "name": name, "icon": "other"}
+                for place_id, name in self.places.items()
+            ],
+            "members": [
+                {
+                    "memberId": member_id,
+                    "places": [
+                        {"placeId": place_id, "state": states.get(place_id, "unknown")}
+                        for place_id in self.places
+                    ],
+                }
+                for member_id, states in self.members_at_places.items()
+            ],
+        }
+        return await self._answer(request, answer, ability="knowWhoIsHome")
 
     async def _send_notification(self, request: web.Request) -> web.Response:
         refused = await self._answer(request, {}, ability="sendNotifications")

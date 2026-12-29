@@ -4,7 +4,8 @@ from datetime import timedelta
 from typing import Any
 
 import pytest
-from homeassistant.const import STATE_HOME, STATE_UNAVAILABLE
+from aiohttp import web
+from homeassistant.const import STATE_HOME, STATE_NOT_HOME, STATE_UNAVAILABLE
 from homeassistant.core import Event, HomeAssistant, State
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant.common import (
@@ -13,11 +14,13 @@ from pytest_homeassistant.common import (
     mock_restore_cache_with_extra_data,
 )
 
-from .fake_server import ANNA, OLEK, FakeServer, problem
+from custom_components.nothomealone.server.places import MEMBER_ARRIVED, MEMBER_LEFT
+
+from .fake_server import ANNA, HOME, OLEK, SCHOOL, FakeServer, problem
 from .helpers import a_moment, eventually, regular_refresh, warnings
 from .module_items import task
 
-pytestmark = pytest.mark.usefixtures("never_silent", "no_example_blueprints")
+pytestmark = pytest.mark.usefixtures("never_silent", "no_example_blueprints", "anna_is_home")
 
 TASK_EVENTS = "event.the_kowalskis_task_events"
 HOME_OR_AWAY_EVENTS = "event.the_kowalskis_home_or_away_events"
@@ -27,12 +30,6 @@ EVENT_TYPES = {
     HOME_OR_AWAY_EVENTS: ["got_home", "left_home", "everyone_out", "first_one_home"],
 }
 APPROVED = "tasks.task-approved"
-GOT_HOME = "location.member-got-home"
-
-
-@pytest.fixture(autouse=True)
-def _anna_shares_it(server: FakeServer) -> None:
-    server.home_or_away = {ANNA: "home"}
 
 
 async def automate(hass: HomeAssistant) -> list[Event[dict[str, Any]]]:
@@ -254,65 +251,154 @@ async def test_a_task_that_can_be_read_the_second_time(
     assert server.requests[path] == 2
 
 
-@pytest.mark.parametrize(
-    ("live_event", "event_type"),
-    [
-        (GOT_HOME, "got_home"),
-        ("location.member-left-home", "left_home"),
-        ("location.someone-home", "first_one_home"),
-    ],
-)
-async def test_each_home_or_away_event_of_a_member(
-    hass: HomeAssistant,
+async def move(
     server: FakeServer,
-    connected: MockConfigEntry,
-    live_event: str,
-    event_type: str,
+    member_id: str,
+    state: str,
+    place_id: str = HOME,
+    ago: timedelta = timedelta(),
 ) -> None:
-    """Each starts an automation and carries the member, and never a place."""
+    """Have a member arrive or leave, which the answer holds before the event comes."""
+    server.members_at_places[member_id][place_id] = state
+    live_event = MEMBER_ARRIVED if state == "at" else MEMBER_LEFT
+    await server.send_event(live_event, ago=ago, memberId=member_id, placeId=place_id)
+
+
+async def test_the_only_one_who_shares_it_leaves_and_gets_home(
+    hass: HomeAssistant, server: FakeServer, connected: MockConfigEntry
+) -> None:
+    """Both events of each start automations, in their order, and none says which place it is."""
     started = await automate(hass)
-    await server.send_event(live_event, memberId=ANNA)
-    await eventually(lambda: types(started) == [event_type])
+
+    await move(server, ANNA, "not-at")
+    await eventually(lambda: types(started) == ["left_home", "everyone_out"])
+    assert carried(hass, HOME_OR_AWAY_EVENTS) == {"event_type": "everyone_out"}
+
+    await move(server, ANNA, "at")
+    await eventually(lambda: types(started)[2:] == ["got_home", "first_one_home"])
     assert carried(hass, HOME_OR_AWAY_EVENTS) == {
-        "event_type": event_type,
+        "event_type": "first_one_home",
         "member_id": ANNA,
         "member_name": "Anna",
     }
 
 
-async def test_the_first_one_home_starts_both(
+async def test_someone_unknown_may_be_home(
     hass: HomeAssistant, server: FakeServer, connected: MockConfigEntry
 ) -> None:
-    """The server sends both at once, and neither hides the other."""
+    """So the other one leaving isn't everyone being out, nor their return the first."""
+    server.members_at_places[OLEK] = {HOME: "unknown"}
+    await regular_refresh(hass, server)
     started = await automate(hass)
-    await server.send_event(GOT_HOME, memberId=ANNA)
-    await server.send_event("location.someone-home", memberId=ANNA)
+    await move(server, ANNA, "not-at")
+    await eventually(lambda: types(started) == ["left_home"])
+    await move(server, ANNA, "at")
+    await eventually(lambda: len(started) > 1)
+    await a_moment()
+    assert types(started) == ["left_home", "got_home"]
+
+
+async def test_changes_without_an_event_start_nothing(
+    hass: HomeAssistant, server: FakeServer, connected: MockConfigEntry
+) -> None:
+    """Becoming unknown, another choice, and a state that nobody arrived or left for."""
+    started = await automate(hass)
+    for members in (
+        {ANNA: {HOME: "unknown"}},
+        {ANNA: {HOME: "not-at"}},
+        {ANNA: {HOME: "not-at"}, OLEK: {HOME: "at"}},
+        {ANNA: {HOME: "not-at"}},
+        {},
+    ):
+        server.members_at_places = members
+        await regular_refresh(hass, server)
+        await a_moment()
+    assert types(started) == []
+
+
+async def test_a_regular_read_that_shows_an_arrival_before_its_event(
+    hass: HomeAssistant, server: FakeServer, connected: MockConfigEntry
+) -> None:
+    """The event is judged on the state from before that read."""
+    server.members_at_places[ANNA][HOME] = "not-at"
+    await regular_refresh(hass, server)
+    await a_moment()
+    started = await automate(hass)
+
+    server.members_at_places[ANNA][HOME] = "at"
+    await connected.runtime_data.places.async_read_everything()
+    assert hass.states.is_state(ANNA_TRACKER, STATE_HOME)
+    await server.send_event(MEMBER_ARRIVED, memberId=ANNA, placeId=HOME)
+
     await eventually(lambda: types(started) == ["got_home", "first_one_home"])
 
 
-async def test_everyone_out(
+async def test_an_answer_from_before_the_event_is_not_used(
     hass: HomeAssistant, server: FakeServer, connected: MockConfigEntry
 ) -> None:
-    """It is about nobody in particular."""
+    """The read after the event is the one that counts, and the event is told once."""
+    path = "/api/v1/integrations/places"
+    places = connected.runtime_data.places
     started = await automate(hass)
-    await server.send_event("location.everyone-out")
-    await eventually(lambda: types(started) == ["everyone_out"])
-    assert carried(hass, HOME_OR_AWAY_EVENTS) == {"event_type": "everyone_out"}
+    reads = server.requests[path]
+    # The answer of a read that is on its way says she is out, though she is home by now.
+    server.answers_instead[path] = web.json_response(
+        {
+            "places": [{"id": HOME, "name": "Villa", "icon": "other"}],
+            "members": [{"memberId": ANNA, "places": [{"placeId": HOME, "state": "not-at"}]}],
+        }
+    )
+    server.answer_delays[path] = 0.03
+    reading = hass.async_create_task(places.async_read_everything())
+    await eventually(lambda: server.requests[path] == reads + 1)
+    await server.send_event(MEMBER_ARRIVED, memberId=ANNA, placeId=HOME)
+    await reading
+    assert hass.states.is_state(ANNA_TRACKER, STATE_HOME)
+    server.answers_instead.clear()
+
+    await eventually(lambda: types(started) == ["got_home"])
+    await a_moment()
+    assert types(started) == ["got_home"]
+
+
+async def test_another_place_is_not_home(
+    hass: HomeAssistant, server: FakeServer, connected: MockConfigEntry
+) -> None:
+    """Arriving there starts what listens to that place only."""
+    server.places = {HOME: "Villa", SCHOOL: "Home"}
+    server.members_at_places = {ANNA: {HOME: "not-at", SCHOOL: "not-at"}}
+    await regular_refresh(hass, server)
+    await eventually(lambda: hass.states.get("event.home_arrivals_and_departures") is not None)
+    started = await automate(hass)
+
+    await move(server, ANNA, "at", SCHOOL)
+
+    school = "event.home_arrivals_and_departures"
+    await eventually(lambda: carried(hass, school).get("event_type") == "arrived")
+    assert carried(hass, school) == {
+        "event_type": "arrived",
+        "member_id": ANNA,
+        "member_name": "Anna",
+    }
+    await move(server, ANNA, "not-at", SCHOOL)
+    await eventually(lambda: carried(hass, school)["event_type"] == "left")
+    assert carried(hass, "event.villa_arrivals_and_departures") == {"event_type": None}
+    assert types(started) == []
 
 
 async def test_the_trackers_are_up_to_date_before_the_event(
     hass: HomeAssistant, server: FakeServer, connected: MockConfigEntry
 ) -> None:
     """So an automation sees them as they are."""
-    server.home_or_away[ANNA] = "away"
+    server.members_at_places[ANNA][HOME] = "not-at"
     await regular_refresh(hass, server)
+    await a_moment()
     started = await automate(hass)
-    server.home_or_away[ANNA] = "home"
-    server.answer_delays["/api/v1/integrations/home-or-away"] = 0.1
+    server.answer_delays["/api/v1/integrations/places"] = 0.1
 
-    await server.send_event(GOT_HOME, memberId=ANNA)
+    await move(server, ANNA, "at")
 
-    await eventually(lambda: types(started) == ["got_home"])
+    await eventually(lambda: types(started) == ["got_home", "first_one_home"])
     assert started[0].data["anna"] == STATE_HOME
 
 
@@ -321,10 +407,9 @@ async def test_an_event_of_someone_who_does_not_share_it(
 ) -> None:
     """Someone may stop sharing right after the server told of them."""
     started = await automate(hass)
-    await server.send_event(GOT_HOME, memberId=OLEK)
-    await server.send_event("location.someone-home", memberId=ANNA)
-    await eventually(lambda: bool(started))
-    assert types(started) == ["first_one_home"]
+    await server.send_event(MEMBER_ARRIVED, memberId=OLEK, placeId=HOME)
+    await move(server, ANNA, "not-at")
+    await eventually(lambda: types(started) == ["left_home", "everyone_out"])
 
 
 async def test_the_last_event_forgets_who_stops_sharing(
@@ -332,10 +417,10 @@ async def test_the_last_event_forgets_who_stops_sharing(
 ) -> None:
     """It would name them until the next event."""
     started = await automate(hass)
-    await server.send_event(GOT_HOME, memberId=ANNA)
+    await server.send_event(MEMBER_ARRIVED, memberId=ANNA, placeId=HOME)
     await eventually(lambda: "member_id" in carried(hass, HOME_OR_AWAY_EVENTS))
 
-    server.home_or_away = {}
+    server.members_at_places = {}
     await regular_refresh(hass, server)
 
     await eventually(lambda: carried(hass, HOME_OR_AWAY_EVENTS) == {"event_type": "got_home"})
@@ -347,14 +432,14 @@ async def test_the_last_event_forgets_who_stopped_sharing_while_it_was_gone(
     hass: HomeAssistant, server: FakeServer, connected: MockConfigEntry
 ) -> None:
     """Home Assistant remembers it, and it comes back only after the read that tells."""
-    await server.send_event(GOT_HOME, memberId=ANNA)
+    await server.send_event(MEMBER_ARRIVED, memberId=ANNA, placeId=HOME)
     await eventually(lambda: "member_id" in carried(hass, HOME_OR_AWAY_EVENTS))
-    path = "/api/v1/integrations/home-or-away"
+    path = "/api/v1/integrations/places"
     server.answers_instead[path] = problem(403, "connection-ability-needed")
     await regular_refresh(hass, server)
     await eventually(lambda: hass.states.get(HOME_OR_AWAY_EVENTS) is None)
 
-    server.home_or_away = {}
+    server.members_at_places = {}
     server.answers_instead.clear()
     await regular_refresh(hass, server)
 
@@ -372,7 +457,7 @@ async def test_the_last_event_from_before_home_assistant_started(
     state = State(HOME_OR_AWAY_EVENTS, "2026-12-27T08:00:00.000+00:00")
     mock_restore_cache_with_extra_data(hass, [(state, last_event)])
     if not shares_it:
-        server.home_or_away = {}
+        server.members_at_places = {}
 
     assert await hass.config_entries.async_setup(entry.entry_id)
     await eventually(lambda: entry.runtime_data.last_refetch_time is not None)
@@ -401,12 +486,12 @@ async def test_only_events_of_the_last_2_minutes_start_automations(
     await server.send_event(APPROVED, ago=under, taskId=recent["id"])
     await eventually(lambda: titles(started) == ["Recent"])
     # The old one still refreshes what is shown.
-    server.home_or_away[ANNA] = "unknown"
-    await server.send_event(GOT_HOME, ago=over, memberId=ANNA)
-    await eventually(lambda: hass.states.is_state(ANNA_TRACKER, "unknown"))
-    await server.send_event("location.member-left-home", ago=under, memberId=ANNA)
-    await eventually(lambda: len(started) == 2)
-    assert types(started) == ["approved", "left_home"]
+    await move(server, ANNA, "not-at", ago=over)
+    await eventually(lambda: hass.states.is_state(ANNA_TRACKER, STATE_NOT_HOME))
+    await a_moment()
+    await move(server, ANNA, "at", ago=under)
+    await eventually(lambda: len(started) == 3)
+    assert types(started) == ["approved", "got_home", "first_one_home"]
     await hass.config_entries.async_unload(entry.entry_id)
 
 
@@ -421,16 +506,16 @@ async def test_what_was_missed_while_the_connection_was_lost(
     await eventually(lambda: hass.states.is_state(TASK_EVENTS, STATE_UNAVAILABLE))
     await eventually(lambda: hass.states.is_state(HOME_OR_AWAY_EVENTS, STATE_UNAVAILABLE))
     await server.send_event(APPROVED, ago=timedelta(minutes=5), taskId=old["id"])
-    await server.send_event(GOT_HOME, ago=timedelta(minutes=5), memberId=ANNA)
+    await move(server, ANNA, "not-at", ago=timedelta(minutes=5))
     await server.send_event(APPROVED, taskId=recent["id"])
-    await server.send_event("location.someone-home", memberId=ANNA)
+    await move(server, ANNA, "at")
 
     await server.start()
 
-    await eventually(lambda: len(started) == 2)
+    await eventually(lambda: len(started) == 3)
     await a_moment()
     assert connected.runtime_data.last_catch_up == "replayed"
-    assert sorted(types(started)) == ["approved", "first_one_home"]
+    assert sorted(types(started)) == ["approved", "first_one_home", "got_home"]
     assert "Old" not in titles(started)
 
 
@@ -469,7 +554,7 @@ async def test_what_was_missed_over_a_server_restart(
     await server.stop()
     await eventually(lambda: hass.states.is_state(TASK_EVENTS, STATE_UNAVAILABLE))
     await server.send_event(APPROVED, taskId=bins["id"])
-    await server.send_event(GOT_HOME, memberId=ANNA)
+    await move(server, ANNA, "not-at")
 
     await server.restart()
 

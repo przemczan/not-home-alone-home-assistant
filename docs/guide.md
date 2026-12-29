@@ -1,17 +1,23 @@
 # Guide for families
 
-How to install NotHomeAlone in Home Assistant, connect it, put your family's data on a
-dashboard and use it in automations. The examples were run as written
-([try-out](try-out.md)), in a made-up family, the Kowalskis.
+*[Po polsku](guide.pl.md)*
+
+How to install NotHomeAlone in Home Assistant, connect it, pick your home, put your
+family's data on a dashboard and use it in automations. A test runs each example as
+written, in a made-up family, the Kowalskis.
 
 1. [Before you start](#before-you-start)
 2. [Install it](#install-it)
 3. [Make a token in NotHomeAlone](#make-a-token-in-nothomealone)
 4. [Connect](#connect)
-5. [Put it on a dashboard](#put-it-on-a-dashboard)
-6. [Automations to copy](#automations-to-copy)
-7. [What to know](#what-to-know)
-8. [Changing things later](#changing-things-later)
+5. [Pick your home](#pick-your-home)
+6. [Put it on a dashboard](#put-it-on-a-dashboard)
+7. [Automations to copy](#automations-to-copy)
+8. [What to know](#what-to-know)
+9. [Changing things later](#changing-things-later)
+
+**Updating from 1.0.0?** Go to [Pick your home](#pick-your-home). Until you do, it is
+unknown who is home.
 
 ## Before you start
 
@@ -20,7 +26,8 @@ You need:
 - **Home Assistant 2026.11.0 or later.** Take **2026.12.2 or later**: it fixes a
   critical security flaw.
 - **NotHomeAlone 1.29.0 or later**, on your own server, at an address that Home
-  Assistant can open.
+  Assistant can open. To know who is home or at another place, it needs **1.30.0 or
+  later**. Everything else works without that.
 - **An admin** in each of them.
 - **A GitHub account.** It's free. Home Assistant asks for it before it installs
   anything from a link, and to look for updates.
@@ -61,7 +68,7 @@ The token is the key Home Assistant uses. It isn't anyone's password.
    | **Tasks** | Shared tasks that aren't done, and automations that start from tasks |
    | **Send notifications** | Automations can notify members |
    | **Create tasks** | Automations can create tasks |
-   | **Know who is home** | Home or away, only for members who chose to share it, and never where they are |
+   | **Know which places members are at** | Whether each member is at each place a parent ticked, only for members who chose to share it, and never where else they are |
 
    The last three are off until you turn them on. Private items never reach Home
    Assistant.
@@ -70,8 +77,18 @@ The token is the key Home Assistant uses. It isn't anyone's password.
 
 ![The window Connect an app, with every permission given](images/make-a-token.png)
 
-**Who shares being home:** each member chooses in NotHomeAlone whether connections may
-know when they are home. For a Child, a Parent decides it. Nobody is shown until then.
+The picture is from version 1.29.0, where the last permission was called "Know who is
+home".
+
+**To know who is where,** NotHomeAlone needs two more things:
+
+- **A Parent ticks the places.** Open a place's form in Location, turn on **Connections
+  may know about this place**, and save. Tick your home, and any other place you want in
+  Home Assistant, such as school. If NotHomeAlone had a Home before 1.30.0, that one is
+  ticked already.
+- **Each member allows it,** under **What connections know** in Location. For a Child who
+  doesn't control their own location, a Parent chooses it on the Child's page. Nobody is
+  shown until then.
 
 ## Connect
 
@@ -83,11 +100,36 @@ know when they are home. For a Child, a Parent decides it. Nobody is shown until
 
 ![The form with the address and the token](images/connect.png)
 
-Your family is now one device, and each member is one too. If a message comes up
-instead, [connecting](connecting.md#messages) explains each.
+Your family is now one device, and each member and each ticked place is one too. If a
+message comes up instead, [connecting](connecting.md#messages) explains each.
 
 Use an address that starts with `http://` only at home: anyone on the network could
 read the token.
+
+## Pick your home
+
+NotHomeAlone tells which of your places each member is at. You say which one is the home
+that Home Assistant is in:
+
+1. Open **Settings › Devices & services › NotHomeAlone** and press **Configure** by your
+   family.
+2. Choose the place, and press **Submit**. If only one place is ticked, it is chosen
+   already. If none of them is your home, choose **No place**.
+
+From then on each member who shares it is shown as home or away. Without a home place they
+are **unknown**, never away, and automations about home don't start. The other places work
+all the same.
+
+If something is missing, **Settings › System › Repairs** says what:
+
+| It says | Do this |
+|---|---|
+| **Update the NotHomeAlone server** | Update it to 1.30.0 or later, then pick your home |
+| **Pick the home place** | Pick it as above |
+| **The home place is gone** | Pick another, or have a Parent tick it again in NotHomeAlone |
+
+**After updating from 1.0.0,** your dashboards, people and automations stay as they are.
+They work again once the server is updated and your home is picked.
 
 ## Put it on a dashboard
 
@@ -102,7 +144,8 @@ read the token.
    | **Calendar** | Calendar | The family's events |
    | **Open tasks** | To-do list | What is still to do, for whom and until when |
    | A list's name, such as **Groceries** | To-do list | What is left to buy |
-   | A member's name | Tile | Home or away, for a member who shares it |
+   | A member's name | Tile | Home or away, for a member who shares it. The same search shows the member at each place |
+   | A place's name, such as **School** | Tile | Whether a member is there |
 
 4. Do the same for each card you want, then press **Done**.
 
@@ -178,7 +221,8 @@ actions:
 
 ### Ola got home
 
-Switches on the hall light. It works for a member who shares being home.
+Switches on the hall light. It works for a member who shares it, once you
+[picked your home](#pick-your-home).
 
 ```yaml
 alias: Ola got home
@@ -191,6 +235,31 @@ actions:
     target:
       entity_id: light.hall
 ```
+
+### Ola left school
+
+Warms up Ola's room when Ola leaves school. It works for any place that a Parent ticked:
+`school` is the place's name.
+
+```yaml
+alias: Ola left school
+triggers:
+  - trigger: event.received
+    target:
+      entity_id: event.school_arrivals_and_departures
+    options:
+      event_type: left
+conditions:
+  - condition: template
+    value_template: >
+      {{ trigger.to_state.attributes.member_name == 'Ola' }}
+actions:
+  - action: climate.turn_on
+    target:
+      entity_id: climate.olas_room
+```
+
+For someone who gets there, use `arrived` in place of `left`.
 
 ### Dinner is ready
 
@@ -252,23 +321,32 @@ washed then. The task is for anyone in the family. To give it to one member, add
 ## What to know
 
 - **Don't lock up or set an alarm on "Everyone who shares it is out".** It covers only
-  members who share being home. Someone who doesn't share may still be in the house.
+  members who share it. Someone who doesn't share may still be in the house.
 - **Don't use notifications as alarms.** They respect each member's quiet hours, so at
   night they may make no sound and nothing is sent later. There can be at most 20 an
   hour and 100 a day, and 50 tasks a day.
-- **After a lost connection,** a new token or a new address, a member's tracker goes
-  from "unavailable" to where they are now, so "Ola got home" may start although Ola
+- **"Unknown" isn't "away".** NotHomeAlone may not know where someone is, such as when
+  their phone is off. One unknown member is enough for "Everyone who shares it is out"
+  not to be true.
+- **After a lost connection,** a new token or a new address, or once you pick your home, a
+  member's tracker changes to where they are now, so "Ola got home" may start although Ola
   was home all along. Keep to things that do no harm when they happen once too often,
   such as a light.
-- **Home or away can come late,** by up to 30 minutes, when the phone had no signal.
-- **A task or home event missed for more than 2 minutes** starts nothing, so an old one
-  doesn't surprise you hours later.
+- **News of someone arriving or leaving can come late,** by up to 30 minutes, when the
+  phone had no signal.
+- **A task, home or place event missed for more than 2 minutes** starts nothing, so an
+  old one doesn't surprise you hours later.
 - **A repeating task** starts `created` again for each new copy.
 
 ## Changing things later
 
 - **A permission:** change it in NotHomeAlone's Settings › Integrations. Home Assistant
   follows within 5 minutes, and nothing has to be set up again.
+- **Another home:** press **Configure** again and [pick it](#pick-your-home).
+- **A place's name:** change it in NotHomeAlone. Home Assistant follows, and your
+  automations stay as they are.
+- **A place you don't want here:** a Parent turns off **Connections may know about this
+  place** in NotHomeAlone. It goes from Home Assistant within 5 minutes.
 - **A new token:** open the connection in NotHomeAlone's Settings › Integrations and
   press **New token**, or make a new connection if you ended it. In Home Assistant's
   **Settings › Devices & services**, press **Reconfigure** on your family's card, and

@@ -17,7 +17,7 @@ integration read again:
 | `shopping-list.list-*` | `/api/v1/shopping-list/lists`, then a list that is new or back |
 | `shopping-list.category-order-changed` | Every list, as their order changes |
 | Every `tasks.*` event below | `/api/v1/tasks?view=all`, and for a [family event](events-and-home-or-away.md#tasks) the task |
-| Every `location.*` event below | `/api/v1/integrations/home-or-away` |
+| Every `location.*` event below | `/api/v1/integrations/places` |
 
 Subscribed to: `calendar.event-created`, `-changed`, `-deleted`, `-shown`;
 `shopping-list.list-created`, `list-renamed`, `list-shown`, `list-archived`,
@@ -25,9 +25,11 @@ Subscribed to: `calendar.event-created`, `-changed`, `-deleted`, `-shown`;
 `item-changed`, `item-deleted`, `bought-items-cleared`, `category-order-changed`;
 `tasks.task-created`, `-changed`, `-done`, `-undone`, `-deleted`, `-shown`,
 `-status-changed`, `-waiting-for-approval`, `-approved`, `-sent-back`;
-`location.member-got-home`, `member-left-home`, `everyone-out`, `someone-home`.
+`location.member-arrived-at-place`, `member-left-place`.
 
 - Events in a row for the same thing cause **one read**, 1 second after the first.
+- An answer about places that was asked for before the newest event came is dropped, as
+  it may be older than the event. The read after the event takes its place.
 - A type the integration doesn't know is ignored.
 - Reads that fail for another reason than the ones in
   [connecting](connecting.md#what-it-may-reach) make only that part unavailable,
@@ -37,11 +39,11 @@ Subscribed to: `calendar.event-created`, `-changed`, `-deleted`, `-shown`;
 ## The regular refresh
 
 No event tells a connection that the members, its permissions, someone's choice to
-share or a birthday changed.
+share, a tick on a place, a member becoming unknown or a birthday changed.
 
 | Every | Read |
 |---|---|
-| 5 minutes | `this-connection`, `/api/v1/integrations/members` and `home-or-away`, as the server asks |
+| 5 minutes | `this-connection`, `/api/v1/integrations/members` and `places`, as the server asks. `home-or-away` only from a server [without places](events-and-home-or-away.md#the-home-place) |
 | 1 hour, and at midnight | The calendar, the shopping lists and the open tasks |
 
 A member who isn't in the list any more left the family, and their device goes.
@@ -108,7 +110,7 @@ older one only refreshes what is shown. The 2 minutes are one constant,
   [home or away event](events-and-home-or-away.md#home-or-away) can be about a
   position up to 30 minutes older than that.
 
-**It covers the event entities only.** After a break a tracker changes to the
-state it has now, and an automation on that change starts then. The same goes for
-Home Assistant's own triggers on the calendar and the to-do lists. The guide says
-so.
+**It covers the event entities only.** After a break a tracker or a place's sensor
+changes to the state it has now, and an automation on that change starts then. The same
+goes for Home Assistant's own triggers on the calendar and the to-do lists. The guide
+says so.

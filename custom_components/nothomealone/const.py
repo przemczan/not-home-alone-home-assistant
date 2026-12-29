@@ -7,6 +7,13 @@ NAME = "NotHomeAlone"
 
 # The first NotHomeAlone release with connections (docs/spec.md#supported-versions).
 OLDEST_SERVER_VERSION = "1.29.0"
+# The first one that tells who is at which place (docs/decisions/0009).
+OLDEST_SERVER_VERSION_WITH_PLACES = "1.30.0"
+
+GUIDE_URL = "https://github.com/przemczan/not-home-alone-home-assistant/blob/main/docs/guide.md"
+
+# In the options: the id of the place picked as home, None for none, and nothing until it is asked.
+CONF_HOME_PLACE = "home_place_id"
 
 REGULAR_REFRESH = timedelta(minutes=5)
 

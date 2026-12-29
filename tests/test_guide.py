@@ -1,4 +1,4 @@
-"""The guide's automations, run exactly as a family copies them (docs/guide.md)."""
+"""The guide's automations, run exactly as a family copies them (docs/guide.md and guide.pl.md)."""
 
 import re
 from datetime import timedelta
@@ -17,13 +17,19 @@ from pytest_homeassistant.common import (
     async_mock_service,
 )
 
-from .fake_server import FakeServer
+from custom_components.nothomealone.const import CONF_HOME_PLACE
+from custom_components.nothomealone.server.places import MEMBER_ARRIVED, MEMBER_LEFT
+
+from .fake_server import HOME, FakeServer
 from .helpers import a_moment, eventually
 from .module_items import task
 
 pytestmark = pytest.mark.usefixtures("never_silent", "no_example_blueprints")
 
-GUIDE = Path(__file__).parent.parent / "docs" / "guide.md"
+DOCS = Path(__file__).parent.parent / "docs"
+GUIDE = DOCS / "guide.md"
+GUIDE_IN_POLISH = DOCS / "guide.pl.md"
+SCHOOL = "place-school"
 OLA = "member-ola"
 KUBA = "member-kuba"
 OLA_TRACKER = "device_tracker.ola"
@@ -32,16 +38,42 @@ WASHING_MACHINE = "sensor.washing_machine_power"
 
 EVERYONE = "      everyone: true\n"
 
+# The integration's entities in the Polish guide, with the same ones in the English guide.
+POLISH_ENTITIES = {
+    "event.kowalscy_zdarzenia_zadan": "event.the_kowalskis_task_events",
+    "event.szkola_przybycia_i_wyjscia": "event.school_arrivals_and_departures",
+    "calendar.kowalscy_kalendarz": "calendar.the_kowalskis_calendar",
+    "todo.kowalscy_zadania_do_zrobienia": "todo.the_kowalskis_open_tasks",
+}
+# The rest that the Polish examples put in Polish. The longer of two that start alike is first.
+POLISH_WORDS = {
+    "Zaakceptowano obowiązek Oli": "Ola's chore was approved",
+    "Zaakceptowano obowiązek": "A chore was approved",
+    "Dobra robota!": "Well done!",
+    "switch.konsola_do_gier": "switch.game_console",
+    "Ola jest w domu": "Ola got home",
+    "light.przedpokoj": "light.hall",
+    "Ola wyszła ze szkoły": "Ola left school",
+    "climate.pokoj_oli": "climate.olas_room",
+    "input_button.obiad_gotowy": BUTTON,
+    "Obiad gotowy": "Dinner is ready",
+    "Chodźcie do stołu.": "Come to the table.",
+    "Opróżnij pralkę": "Empty the washing machine",
+    "sensor.pralka_moc": WASHING_MACHINE,
+}
+
 
 @pytest.fixture(autouse=True)
-def _the_guides_family(server: FakeServer) -> None:
+def _the_guides_family(hass: HomeAssistant, server: FakeServer, entry: MockConfigEntry) -> None:
     server.members = {OLA: "Ola", KUBA: "Kuba"}
-    server.home_or_away = {OLA: "away"}
+    server.places = {HOME: "Home", SCHOOL: "School"}
+    server.members_at_places = {OLA: {HOME: "not-at", SCHOOL: "at"}, KUBA: {SCHOOL: "at"}}
+    hass.config_entries.async_update_entry(entry, options={CONF_HOME_PLACE: HOME})
 
 
-def yaml_blocks() -> list[str]:
-    """Give what the guide has to copy."""
-    return re.findall(r"^```yaml\n(.*?)^```$", GUIDE.read_text(), re.MULTILINE | re.DOTALL)
+def yaml_blocks(guide: Path = GUIDE) -> list[str]:
+    """Give what a guide has to copy."""
+    return re.findall(r"^```yaml\n(.*?)^```$", guide.read_text(), re.MULTILINE | re.DOTALL)
 
 
 def example(alias: str) -> str:
@@ -111,12 +143,30 @@ async def test_a_member_got_home(
     await automate(hass, example("Ola got home"))
     assert hass.states.is_state(OLA_TRACKER, STATE_NOT_HOME)
 
-    server.home_or_away[OLA] = "home"
-    await server.send_event("location.member-got-home", memberId=OLA)
+    server.members_at_places[OLA][HOME] = "at"
+    await server.send_event(MEMBER_ARRIVED, memberId=OLA, placeId=HOME)
 
     await eventually(lambda: hass.states.is_state(OLA_TRACKER, STATE_HOME))
     await eventually(lambda: len(switched_on) == 1)
     assert fields(switched_on) == [{"entity_id": ["light.hall"]}]
+
+
+async def test_a_member_left_a_place(
+    hass: HomeAssistant, server: FakeServer, connected: MockConfigEntry
+) -> None:
+    """Another member's leaving starts nothing."""
+    turned_on = async_mock_service(hass, "climate", "turn_on")
+    await automate(hass, example("Ola left school"))
+
+    server.members_at_places[KUBA][SCHOOL] = "not-at"
+    await server.send_event(MEMBER_LEFT, memberId=KUBA, placeId=SCHOOL)
+    await a_moment()
+    assert not turned_on
+
+    server.members_at_places[OLA][SCHOOL] = "not-at"
+    await server.send_event(MEMBER_LEFT, memberId=OLA, placeId=SCHOOL)
+    await eventually(lambda: len(turned_on) == 1)
+    assert fields(turned_on) == [{"entity_id": ["climate.olas_room"]}]
 
 
 async def test_dinner_is_ready(
@@ -187,3 +237,29 @@ async def test_a_plug_that_comes_back_is_no_finished_washing(
         await a_moment()
 
     assert not server.created_tasks
+
+
+def test_the_polish_guide_has_the_same_automations() -> None:
+    """Only names and texts differ, so what is proved for the English ones holds for them."""
+    in_english = []
+    for block in yaml_blocks(GUIDE_IN_POLISH):
+        text = block
+        for polish, english in (POLISH_ENTITIES | POLISH_WORDS).items():
+            text = text.replace(polish, english)
+        in_english.append(parse_yaml(text))
+
+    assert in_english == [parse_yaml(block) for block in yaml_blocks()]
+
+
+async def test_the_polish_guide_has_the_entities_of_a_polish_home_assistant(
+    hass: HomeAssistant, server: FakeServer, entry: MockConfigEntry
+) -> None:
+    """Their ids are made from the Polish names."""
+    hass.config.language = "pl"
+    server.places = {HOME: "Dom", SCHOOL: "Szkoła"}
+    server.family_name = "Kowalscy"
+
+    assert await hass.config_entries.async_setup(entry.entry_id)
+
+    await eventually(lambda: all(hass.states.get(entity) for entity in POLISH_ENTITIES))
+    await hass.config_entries.async_unload(entry.entry_id)

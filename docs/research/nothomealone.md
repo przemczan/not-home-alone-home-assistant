@@ -4,6 +4,10 @@ Read on 2026-12-27 from NotHomeAlone's `main` at commit `d2140b14a`, where the
 integrations work is merged. These are facts, not the spec. The exact shapes are
 in its `packages/contracts/src`; the files are named below.
 
+**Places** were read on 2026-12-29 from the branch
+`initiative/connections-learn-which-family-places-a`, before they were on `main`. The
+server's rules for them are in its `docs/integrations/decisions/0008-places-for-connections.md`.
+
 ## Before and at connecting
 
 | Route | Answers | Source |
@@ -13,7 +17,8 @@ in its `packages/contracts/src`; the files are named below.
 | `GET /api/v1/integrations/members` | `members`: `id`, `displayName`, `colour`, `customColour`; removed members are left out | `integrations.ts` |
 
 - `modules` has `calendar`, `shopping-list` and `tasks`, each `view` or `none`.
-  `abilities` has `sendNotifications`, `createTasks` and `knowWhoIsHome`.
+  `abilities` has `sendNotifications`, `createTasks` and `knowWhoIsHome`,
+  which kept its key when its name on screen became Know which places members are at.
 - `familyId` stays the same after a restore or a new address.
 - `this-connection` isn't in 1.28.0, the newest release on that day, nor in the
   beta 1.29.0-beta.7. The newer releases' tags look like `web-1.28.0_mobile-0.10.0`.
@@ -32,7 +37,8 @@ in its `packages/contracts/src`; the files are named below.
 | `GET /api/v1/shopping-list/lists/:listId` | `list` and `items`: unbought first by category, then bought, last bought first | the same |
 | `GET /api/v1/tasks?view=all` | Every open and waiting shared task, not paged. `view=mine` is refused | `tasks/routes.ts` |
 | `GET /api/v1/tasks/:taskId` | One task; 404 once deleted | the same |
-| `GET /api/v1/integrations/home-or-away` | `members` (`memberId`, `state`: `home`, `away`, `unknown`) and `everyoneOut`. Only members who share it | `location/home-or-away.ts` |
+| `GET /api/v1/integrations/home-or-away` | `members` (`memberId`, `state`: `home`, `away`, `unknown`) and `everyoneOut`. Only members who share it. **From the release with places on, everyone is `unknown` and `everyoneOut` is false** | `location/home-or-away.ts` |
+| `GET /api/v1/integrations/places` | `places` (`id`, `name`, `icon`), the ticked ones only, and `members` (`memberId`, `places`: `placeId`, `state`: `at`, `not-at`, `unknown`), only those who chose it, each with every ticked place. 404 only from an older server | `location/connection-places.ts` |
 
 - **Occurrence, `kind: event`:** `eventId`, `occurrence` (its key, null when it
   doesn't repeat), `title`, `place`, `placeLink`, `category`, `participantIds`,
@@ -49,7 +55,7 @@ in its `packages/contracts/src`; the files are named below.
   (null for anyone), `dueDate`, `dueTime` (both on the family's wall clock),
   `points`, `doneBy`, `approvedBy`, `sentBack`, and `status`: `open`,
   `waiting-for-approval` or `done`.
-- With Location switched off, `home-or-away` answers everyone as `unknown`.
+- With Location switched off, `home-or-away` and `places` answer everyone as `unknown`.
 
 ## Doing
 
@@ -110,7 +116,8 @@ when it is for everyone with view.
 | Calendar (`eventId`) | `calendar.event-created`, `event-changed`, `event-deleted`, `event-shown` |
 | Shopping list (`listId`, item events `itemId` too) | `shopping-list.list-created`, `list-renamed`, `list-shown`, `list-archived`, `list-restored`, `list-deleted`, `item-added`, `item-ticked`, `item-unticked`, `item-changed`, `item-deleted`, `bought-items-cleared`; `category-order-changed` has no id |
 | Tasks (`taskId`) | `tasks.task-created`, `task-changed`, `task-done`, `task-undone`, `task-deleted`, `task-shown`, `task-status-changed`, `task-waiting-for-approval`, `task-approved`, `task-sent-back` |
-| Home or away (`memberId`) | `location.member-got-home`, `location.member-left-home`, `location.someone-home`; `location.everyone-out` has no id |
+| Places (`memberId`, `placeId`) | `location.member-arrived-at-place`, `location.member-left-place` |
+| Home or away, never sent from the release with places on | `location.member-got-home`, `location.member-left-home`, `location.someone-home`, `location.everyone-out` |
 
 - Comment events exist for calendar and tasks, and change nothing shown here.
 - `task-waiting-for-approval` goes out beside `task-done`; `task-sent-back`
@@ -120,8 +127,10 @@ when it is for everyone with view.
   one before is marked done or deleted (`mark-task-done.ts`, `delete-task.ts`).
 - `occurredAt` is when the server published the event, not when the member moved.
 - A shared list, task or event never turns private again.
-- Home or away events need `knowWhoIsHome`. They are for positions at most 30
-  minutes old, and a replay leaves out a member who stopped sharing since.
+- Events of places need `knowWhoIsHome`. They are for positions at most 30
+  minutes old, and a replay leaves out a member who stopped sharing or a place
+  unticked since. None comes from a changed choice, tick or place, or from a member
+  becoming unknown.
 
 ## Gaps
 
@@ -136,5 +145,5 @@ Found while reading; none is worked around by the integration.
    `/api/v1/tasks/assignees` is closed to connections.
 4. **An event's place given as a link** isn't resolved for a connection, so it
    has no place text.
-5. **No release has the integrations work yet**, so the oldest version supported
-   has no number.
+5. **No release has places yet**, so the oldest version with them has only an expected
+   number, 1.30.0. The integrations work came out in 1.29.0 on 2026-12-28.
