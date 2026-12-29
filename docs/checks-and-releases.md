@@ -103,7 +103,7 @@ From its [rules on 2026-12-27](research/home-assistant.md#the-marketplace):
 | A public repository, not archived, with one integration in `custom_components/` | The user made it public |
 | `hacs.json` in the root | `name` and `homeassistant: "2026.11.0"`. It is read from the repository, never from a ZIP |
 | A published release, not only a tag | The workflow. **No ZIP:** nothing is built, so the repository's files are enough |
-| Manifest | `domain`, `name`, `codeowners`, `config_flow`, `documentation`, `integration_type: service`, `iot_class: local_push`, `issue_tracker`, `requirements: []`, `version` |
+| Manifest | `domain`, `name`, `categories`, `codeowners`, `config_flow`, `documentation`, `integration_type: service`, `iot_class: local_push`, `issue_tracker`, `requirements: []`, `version` |
 | Brand icon | `icon.png`, `dark_icon.png` and their `@2x` in `custom_components/nothomealone/brand/`, drawn as NotHomeAlone's `nothomealone-icon-light.svg` and `nothomealone-icon-dark.svg`. It shows [only once installed](research/home-assistant.md#the-manifest-and-brand) |
 | For its check only: description, topics, issues on, a licence | Set on GitHub by the user, but the licence, which is there |
 

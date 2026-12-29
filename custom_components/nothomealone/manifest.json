@@ -1,6 +1,11 @@
 {
   "domain": "nothomealone",
   "name": "NotHomeAlone",
+  "categories": [
+    "presence_location",
+    "productivity_information.calendars_todos",
+    "productivity_information.shopping_groceries"
+  ],
   "codeowners": ["@przemczan"],
   "config_flow": true,
   "documentation": "https://github.com/przemczan/not-home-alone-home-assistant",
