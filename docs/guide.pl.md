@@ -81,12 +81,15 @@ Obrazek pochodzi z wersji 1.29.0, w której ostatnie uprawnienie miało inną na
 **Aby było wiadomo, kto gdzie jest,** w NotHomeAlone potrzebne są jeszcze dwie rzeczy:
 
 - **Rodzic zaznacza miejsca.** W **Lokalizacja › Miejsca** otwórz formularz miejsca, włącz
-  **Połączenia mogą wiedzieć o tym miejscu** i zapisz. Zaznacz dom i każde inne miejsce,
+  **Integracje mogą wiedzieć o tym miejscu** i zapisz. Zaznacz dom i każde inne miejsce,
   które ma być w Home Assistant, na przykład szkołę. Jeśli przed wersją 1.31.0 w
   NotHomeAlone był ustawiony dom, to miejsce jest już zaznaczone.
-- **Każdy domownik na to pozwala,** w **Co wiedzą połączenia** w Lokalizacji. Za dziecko,
-  które samo nie decyduje o swojej lokalizacji, wybiera rodzic na stronie dziecka. Do tego
-  czasu nikogo nie widać.
+- **Każdy domownik na to pozwala:** w Lokalizacji, w części **Kto cię widzi**, włącza
+  **Udostępniaj integracjom**. Za dziecko, które samo nie decyduje o swojej lokalizacji,
+  wybiera rodzic na stronie dziecka. Do tego czasu nikogo nie widać.
+
+Te nazwy obowiązują od NotHomeAlone 1.32.0. W 1.31.0 są to **Połączenia mogą wiedzieć o tym
+miejscu** i **Co wiedzą połączenia**.
 
 ## Połącz
 
@@ -236,6 +239,20 @@ actions:
       entity_id: light.przedpokoj
 ```
 
+Uruchamia się też wtedy, gdy Ola była w domu cały czas, a NotHomeAlone dopiero teraz znów to
+wie, na przykład gdy kończy się [wstrzymanie lokalizacji Oli](#co-warto-wiedzieć). Aby
+uruchamiała się tylko wtedy, gdy tuż przedtem było wiadomo, że Ola jest poza domem, wstaw to
+zamiast `to: home`:
+
+```yaml
+    from: not_home
+    to: home
+```
+
+To pomija niektóre prawdziwe powroty: nic się nie uruchomi, gdy Ola wróci w czasie, kiedy nie
+wiadomo, gdzie jest, na przykład przy wstrzymanej lokalizacji lub wyłączonym telefonie, albo
+gdy Home Assistant nie ma połączenia z NotHomeAlone.
+
 ### Ola wyszła ze szkoły
 
 Ogrzewa pokój Oli, gdy Ola wyjdzie ze szkoły. Działa dla każdego miejsca, które zaznaczył
@@ -329,6 +346,14 @@ Zadanie jest dla kogokolwiek z rodziny. Aby dać je jednej osobie, dodaj na koń
 - **„Nieznany” to nie „poza domem”.** NotHomeAlone może nie wiedzieć, gdzie ktoś jest,
   na przykład gdy jego telefon jest wyłączony. Wystarczy jedna taka osoba, żeby
   „Wszyscy, którzy to udostępniają, są poza domem” nie było prawdą.
+- **Domownik, którego lokalizacja jest Wstrzymana lub Wyłączona, też jest „nieznany”, a nigdy
+  „poza domem”,** od NotHomeAlone 1.32.0, dopóki nie będzie znów Włączona, a telefon nie
+  wyśle, gdzie jest. W tym czasie „Wszyscy, którzy to udostępniają, są poza domem” nie może
+  być prawdą. Znów może, gdy lokalizacja wróci albo gdy ta osoba wyłączy **Udostępniaj
+  integracjom** i przestanie być brana pod uwagę.
+- **Gdy wstrzymanie kończy się, a Ola jest w domu,** uruchamia się „Ola jest w domu”, choć Ola
+  wcale właśnie nie wróciła. Tak samo jest, gdy Wyłączona lokalizacja znów jest Włączona.
+  [Przykład](#ola-jest-w-domu) mówi, jak tego uniknąć i co wtedy umknie.
 - **Po utracie połączenia,** nowym tokenie lub adresie albo po wybraniu domu lokalizator
   domownika zmienia się na to, gdzie jest teraz, więc „Ola jest w domu” może się
   uruchomić, choć Ola była w domu cały czas. Używaj tego do rzeczy, które nie zaszkodzą,
@@ -346,7 +371,7 @@ Zadanie jest dla kogokolwiek z rodziny. Aby dać je jednej osobie, dodaj na koń
 - **Inny dom:** naciśnij ponownie **Konfiguruj** i [wybierz go](#wybierz-dom).
 - **Nazwa miejsca:** zmień ją w NotHomeAlone. Home Assistant nadąży, a automatyzacje zostaną
   bez zmian.
-- **Miejsce, którego tu nie chcesz:** rodzic wyłącza w NotHomeAlone **Połączenia mogą
+- **Miejsce, którego tu nie chcesz:** rodzic wyłącza w NotHomeAlone **Integracje mogą
   wiedzieć o tym miejscu**. Zniknie z Home Assistant w ciągu 5 minut.
 - **Nowy token:** otwórz połączenie w NotHomeAlone, w Ustawienia › Integracje, i
   naciśnij **Nowy token** albo utwórz nowe połączenie, jeśli tamto jest zakończone. W
