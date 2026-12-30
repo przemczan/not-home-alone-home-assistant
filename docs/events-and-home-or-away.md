@@ -116,8 +116,12 @@ conditions:
   `trigger.to_state` is the event that started it, even when another came right
   after ([research](research/home-assistant.md#event-entity)).
 - For **"Ola got home"** the guide uses Ola's tracker changing to home, which needs
-  no condition. That may also start right after a reconnect. Home Assistant's
-  "Zone entered" doesn't, but it also starts nothing when Ola was unknown before.
+  no condition. That may also start right after a reconnect, and when Ola's location was
+  Paused or Off and is On again while Ola is at home, as the tracker goes from
+  [unknown](#each-members-home-or-away) to home. The guide offers `from: not_home` beside
+  `to: home` against both. It isn't in the main example, as it starts nothing when Ola
+  really arrives while unknown or unavailable, and a light switched on once too often does
+  no harm. Home Assistant's "Zone entered" skips and misses the same.
 - Types are declared up front, so a new server event waits for a new version of
   the integration.
 - Use Event received, not a state trigger: it doesn't start when the entity comes
@@ -187,6 +191,10 @@ has to be done here once the server is updated, except picking the home place.
   stands for it.
 - **A person** in Home Assistant linked to the tracker follows home and away. It
   skips an unknown tracker, so it is unknown when it has no other.
+- **A member whose location is Paused or Off** in NotHomeAlone, from 1.32.0, is told as
+  `unknown` for every place, never `not-at`, and stays in the answer. So the tracker stays
+  and reads unknown, and [everyone is out](#everyone-who-shares-it-is-out) is off
+  meanwhile. Turning off "Share with integrations" is what takes them out of the answer.
 - **Unavailable** while the server can't be reached, never the last known state.
 - **A member who stops sharing** isn't in the next answer, so the tracker is
   removed within 5 minutes. One who never shared has none. **Nothing says that

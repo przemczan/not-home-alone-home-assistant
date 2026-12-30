@@ -82,13 +82,16 @@ home".
 
 **To know who is where,** NotHomeAlone needs two more things:
 
-- **A Parent ticks the places.** Open a place's form in Location, turn on **Connections
+- **A Parent ticks the places.** Open a place's form in Location, turn on **Integrations
   may know about this place**, and save. Tick your home, and any other place you want in
   Home Assistant, such as school. If NotHomeAlone had a Home before 1.31.0, that one is
   ticked already.
-- **Each member allows it,** under **What connections know** in Location. For a Child who
-  doesn't control their own location, a Parent chooses it on the Child's page. Nobody is
-  shown until then.
+- **Each member allows it:** in Location, under **Who sees you**, they turn on **Share
+  with integrations**. For a Child who doesn't control their own location, a Parent
+  chooses it on the Child's page. Nobody is shown until then.
+
+These are the names since NotHomeAlone 1.32.0. In 1.31.0 they are **Connections may know
+about this place** and **What connections know**.
 
 ## Connect
 
@@ -236,6 +239,19 @@ actions:
       entity_id: light.hall
 ```
 
+It also starts when Ola was home all along and NotHomeAlone only now knows it again, such as
+when a [pause of Ola's location](#what-to-know) ends. To start it only when Ola was known to
+be away just before, put this in place of `to: home`:
+
+```yaml
+    from: not_home
+    to: home
+```
+
+This misses some real arrivals: it starts nothing when Ola gets home while it is unknown
+where Ola is, such as during a pause or with the phone off, or while Home Assistant can't
+reach NotHomeAlone.
+
 ### Ola left school
 
 Warms up Ola's room when Ola leaves school. It works for any place that a Parent ticked:
@@ -328,6 +344,14 @@ washed then. The task is for anyone in the family. To give it to one member, add
 - **"Unknown" isn't "away".** NotHomeAlone may not know where someone is, such as when
   their phone is off. One unknown member is enough for "Everyone who shares it is out"
   not to be true.
+- **A member whose location is Paused or Off is unknown too, never away,** from
+  NotHomeAlone 1.32.0, until it is On again and their phone has sent where they are.
+  Meanwhile "Everyone who shares it is out" can't be true. It can be again once it is known
+  where they are, or once they turn off **Share with integrations** and so are no longer
+  counted.
+- **When a pause ends while Ola is at home,** "Ola got home" starts, although Ola didn't
+  just arrive. The same goes for Off turned back On. [The example](#ola-got-home) says how
+  to avoid it, and what that misses.
 - **After a lost connection,** a new token or a new address, or once you pick your home, a
   member's tracker changes to where they are now, so "Ola got home" may start although Ola
   was home all along. Keep to things that do no harm when they happen once too often,
@@ -345,7 +369,7 @@ washed then. The task is for anyone in the family. To give it to one member, add
 - **Another home:** press **Configure** again and [pick it](#pick-your-home).
 - **A place's name:** change it in NotHomeAlone. Home Assistant follows, and your
   automations stay as they are.
-- **A place you don't want here:** a Parent turns off **Connections may know about this
+- **A place you don't want here:** a Parent turns off **Integrations may know about this
   place** in NotHomeAlone. It goes from Home Assistant within 5 minutes.
 - **A new token:** open the connection in NotHomeAlone's Settings › Integrations and
   press **New token**, or make a new connection if you ended it. In Home Assistant's

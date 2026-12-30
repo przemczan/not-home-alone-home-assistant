@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from homeassistant.const import STATE_HOME, STATE_NOT_HOME, STATE_UNAVAILABLE
+from homeassistant.const import STATE_HOME, STATE_NOT_HOME, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
@@ -21,7 +21,7 @@ from custom_components.nothomealone.const import CONF_HOME_PLACE
 from custom_components.nothomealone.server.places import MEMBER_ARRIVED, MEMBER_LEFT
 
 from .fake_server import HOME, FakeServer
-from .helpers import a_moment, eventually
+from .helpers import a_moment, eventually, regular_refresh
 from .module_items import task
 
 pytestmark = pytest.mark.usefixtures("never_silent", "no_example_blueprints")
@@ -37,6 +37,7 @@ BUTTON = "input_button.dinner_is_ready"
 WASHING_MACHINE = "sensor.washing_machine_power"
 
 EVERYONE = "      everyone: true\n"
+TO_HOME = "    to: home\n"
 
 # The integration's entities in the Polish guide, with the same ones in the English guide.
 POLISH_ENTITIES = {
@@ -149,6 +150,67 @@ async def test_a_member_got_home(
     await eventually(lambda: hass.states.is_state(OLA_TRACKER, STATE_HOME))
     await eventually(lambda: len(switched_on) == 1)
     assert fields(switched_on) == [{"entity_id": ["light.hall"]}]
+
+
+def ola_got_home_only_from_away() -> str:
+    """Give the guide's example with the lines that it offers against a start after a pause."""
+    (only_from_away,) = [block for block in yaml_blocks() if block.lstrip().startswith("from:")]
+    as_written = example("Ola got home")
+    assert TO_HOME in as_written
+    return as_written.replace(TO_HOME, only_from_away)
+
+
+async def ola_is_told(hass: HomeAssistant, server: FakeServer, told: str, state: str) -> None:
+    """Have the server tell this of Ola and the home place, and wait for the tracker."""
+    server.members_at_places[OLA][HOME] = told
+    await regular_refresh(hass, server)
+    await eventually(lambda: hass.states.is_state(OLA_TRACKER, state))
+
+
+async def test_a_pause_that_ends_at_home_starts_a_member_got_home(
+    hass: HomeAssistant, server: FakeServer, connected: MockConfigEntry
+) -> None:
+    """NotHomeAlone tells a member whose location is Paused or Off as unknown."""
+    switched_on = async_mock_service(hass, "light", "turn_on")
+    await ola_is_told(hass, server, "unknown", STATE_UNKNOWN)
+    await automate(hass, example("Ola got home"))
+
+    await ola_is_told(hass, server, "at", STATE_HOME)
+
+    await eventually(lambda: len(switched_on) == 1)
+
+
+async def test_a_member_got_home_only_from_away(
+    hass: HomeAssistant, server: FakeServer, connected: MockConfigEntry
+) -> None:
+    """The guide's way to avoid a start after a pause still starts for a real arrival."""
+    switched_on = async_mock_service(hass, "light", "turn_on")
+    await ola_is_told(hass, server, "unknown", STATE_UNKNOWN)
+    await automate(hass, ola_got_home_only_from_away())
+
+    await ola_is_told(hass, server, "at", STATE_HOME)
+    await a_moment()
+    assert not switched_on
+
+    await ola_is_told(hass, server, "not-at", STATE_NOT_HOME)
+    await ola_is_told(hass, server, "at", STATE_HOME)
+    await eventually(lambda: len(switched_on) == 1)
+
+
+@pytest.mark.parametrize(("only_from_away", "starts"), [(False, 1), (True, 0)])
+async def test_a_reconnect_at_home(
+    hass: HomeAssistant, connected: MockConfigEntry, *, only_from_away: bool, starts: int
+) -> None:
+    """The tracker coming back starts the example too, and the same lines avoid it."""
+    switched_on = async_mock_service(hass, "light", "turn_on")
+    hass.states.async_set(OLA_TRACKER, STATE_UNAVAILABLE)
+    automation = ola_got_home_only_from_away() if only_from_away else example("Ola got home")
+    await automate(hass, automation)
+
+    hass.states.async_set(OLA_TRACKER, STATE_HOME)
+    await a_moment()
+
+    assert len(switched_on) == starts
 
 
 async def test_a_member_left_a_place(
