@@ -26,7 +26,7 @@ You need:
 - **Home Assistant 2026.11.0 or later.** Take **2026.12.2 or later**: it fixes a
   critical security flaw.
 - **NotHomeAlone 1.29.0 or later**, on your own server, at an address that Home
-  Assistant can open. To know who is home or at another place, it needs **1.30.0 or
+  Assistant can open. To know who is home or at another place, it needs **1.31.0 or
   later**. Everything else works without that.
 - **An admin** in each of them.
 - **A GitHub account.** It's free. Home Assistant asks for it before it installs
@@ -84,7 +84,7 @@ home".
 
 - **A Parent ticks the places.** Open a place's form in Location, turn on **Connections
   may know about this place**, and save. Tick your home, and any other place you want in
-  Home Assistant, such as school. If NotHomeAlone had a Home before 1.30.0, that one is
+  Home Assistant, such as school. If NotHomeAlone had a Home before 1.31.0, that one is
   ticked already.
 - **Each member allows it,** under **What connections know** in Location. For a Child who
   doesn't control their own location, a Parent chooses it on the Child's page. Nobody is
@@ -124,7 +124,7 @@ If something is missing, **Settings › System › Repairs** says what:
 
 | It says | Do this |
 |---|---|
-| **Update the NotHomeAlone server** | Update it to 1.30.0 or later, then pick your home |
+| **Update the NotHomeAlone server** | Update it to 1.31.0 or later, then pick your home |
 | **Pick the home place** | Pick it as above |
 | **The home place is gone** | Pick another, or have a Parent tick it again in NotHomeAlone |
 

@@ -68,7 +68,7 @@ async def test_each_member_is_a_device(
     anna = registry.async_get_device_by_identifier((DOMAIN, ANNA), connected.entry_id)
 
     assert family is not None
-    assert (family.name, family.sw_version) == ("The Kowalskis", "1.30.0")
+    assert (family.name, family.sw_version) == ("The Kowalskis", "1.31.0")
     assert family.configuration_url == server.address
     assert anna is not None
     assert (anna.name, anna.via_device_id) == ("Anna", family.id)
@@ -349,7 +349,7 @@ async def test_diagnostics_hold_no_personal_details(
     ):
         assert name not in text
     integration = await async_get_integration(hass, DOMAIN)
-    assert diagnostics["versions"] == {"integration": str(integration.version), "server": "1.30.0"}
+    assert diagnostics["versions"] == {"integration": str(integration.version), "server": "1.31.0"}
     assert diagnostics["counts"] == {
         "members": 2,
         "calendar": 1,

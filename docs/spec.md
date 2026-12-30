@@ -59,10 +59,9 @@ waiting for approval, sent back. Beside them:
   [fixes a critical security flaw](research/home-assistant.md#versions).
 - **NotHomeAlone:** 1.29.0 or later, the first release with `this-connection`, which
   came out on 2026-12-28. The number is one constant, `OLDEST_SERVER_VERSION`.
-- **Places need a newer server,** expected to be 1.30.0. That one wasn't out on
-  2026-12-29, so the constant, `OLDEST_SERVER_VERSION_WITH_PLACES`, has to be checked
-  once it is. It is only shown in texts: a server has no places when it answers 404. An
-  older one is still supported, with
+- **Places need NotHomeAlone 1.31.0 or later,** which came out on 2026-12-29. The number
+  is one constant, `OLDEST_SERVER_VERSION_WITH_PLACES`. It is only shown in texts: a
+  server has no places when it answers 404. An older one is still supported, with
   [who is home unknown](events-and-home-or-away.md#the-home-place).
 - A server is too old when it has no `this-connection`, not when its number is
   low: one run from its repository calls itself `0.0.0`.

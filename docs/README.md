@@ -53,8 +53,6 @@ decision isn't rewritten once agreed but replaced by a new one.
    Assistant's.
 3. Who may be given a task isn't known beforehand. The action fails and says so.
 4. A place given as a link has no text for a connection, so the calendar shows none.
-5. No release has places yet, so the oldest version with them has only an expected
-   number, `1.30.0`.
 
 **Not confirmed yet:**
 

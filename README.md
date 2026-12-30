@@ -32,7 +32,7 @@ automations to copy.
 
 It needs **Home Assistant 2026.11.0** and **NotHomeAlone 1.29.0**, or later. Take
 Home Assistant 2026.12.2 or later: it fixes a critical security flaw. Places, and who is
-home, need NotHomeAlone 1.30.0 or later.
+home, need NotHomeAlone 1.31.0 or later.
 
 <!-- ha-marketplace:exclude-start -->
 

@@ -3,6 +3,16 @@
 What each version changes for a family. A version's part is the text of its release
 ([how](docs/checks-and-releases.md#making-a-release)).
 
+## 2.0.1
+
+**Fixed**
+
+- **The repair "Update the NotHomeAlone server"** and the guide told you to update to
+  1.30.0, which has no places. The right version is **1.31.0 or later**, and both now say
+  so.
+
+If your server is on 1.31.0 already, nothing changes for you.
+
 ## 2.0.0
 
 Home Assistant now shows which of your family's places each member is at, and you pick
@@ -10,8 +20,7 @@ which place is home.
 
 **After you update**
 
-1. Update your NotHomeAlone server to 1.30.0 or later. That one wasn't out yet on
-   2026-12-29.
+1. Update your NotHomeAlone server to 1.31.0 or later.
 2. In **Settings › Devices & services › NotHomeAlone › Configure**, pick your home. If
    only one place is ticked, it is chosen already.
 

@@ -145,5 +145,3 @@ Found while reading; none is worked around by the integration.
    `/api/v1/tasks/assignees` is closed to connections.
 4. **An event's place given as a link** isn't resolved for a connection, so it
    has no place text.
-5. **No release has places yet**, so the oldest version with them has only an expected
-   number, 1.30.0. The integrations work came out in 1.29.0 on 2026-12-28.

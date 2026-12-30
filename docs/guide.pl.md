@@ -27,7 +27,7 @@ Potrzebne są:
   krytyczną lukę w zabezpieczeniach.
 - **NotHomeAlone 1.29.0 lub nowsze**, na własnym serwerze, pod adresem, który Home
   Assistant może otworzyć. Aby wiedzieć, kto jest w domu lub w innym miejscu, potrzeba
-  **1.30.0 lub nowszego**. Wszystko inne działa i bez tego.
+  **1.31.0 lub nowszego**. Wszystko inne działa i bez tego.
 - **Administrator** w jednym i w drugim.
 - **Konto GitHub.** Jest darmowe. Home Assistant prosi o nie, zanim zainstaluje coś z
   linku, i używa go, żeby szukać aktualizacji.
@@ -82,7 +82,7 @@ Obrazek pochodzi z wersji 1.29.0, w której ostatnie uprawnienie miało inną na
 
 - **Rodzic zaznacza miejsca.** W **Lokalizacja › Miejsca** otwórz formularz miejsca, włącz
   **Połączenia mogą wiedzieć o tym miejscu** i zapisz. Zaznacz dom i każde inne miejsce,
-  które ma być w Home Assistant, na przykład szkołę. Jeśli przed wersją 1.30.0 w
+  które ma być w Home Assistant, na przykład szkołę. Jeśli przed wersją 1.31.0 w
   NotHomeAlone był ustawiony dom, to miejsce jest już zaznaczone.
 - **Każdy domownik na to pozwala,** w **Co wiedzą połączenia** w Lokalizacji. Za dziecko,
   które samo nie decyduje o swojej lokalizacji, wybiera rodzic na stronie dziecka. Do tego
@@ -122,7 +122,7 @@ Jeśli czegoś brakuje, mówi o tym **Ustawienia › System › Problemy**:
 
 | Co tam jest | Co zrobić |
 |---|---|
-| **Zaktualizuj serwer NotHomeAlone** | Zaktualizuj go do 1.30.0 lub nowszego, a potem wybierz dom |
+| **Zaktualizuj serwer NotHomeAlone** | Zaktualizuj go do 1.31.0 lub nowszego, a potem wybierz dom |
 | **Wybierz dom** | Wybierz go jak wyżej |
 | **Nie ma już miejsca, które było domem** | Wybierz inne albo poproś rodzica, żeby znów zaznaczył je w NotHomeAlone |
 
