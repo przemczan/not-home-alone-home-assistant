@@ -346,8 +346,9 @@ washed then. The task is for anyone in the family. To give it to one member, add
   not to be true.
 - **A member whose location is Paused or Off is unknown too, never away,** from
   NotHomeAlone 1.32.0, until it is On again and their phone has sent where they are.
-  Meanwhile "Everyone who shares it is out" can't be true. It can be again once they are
-  back, or once they turn off **Share with integrations** and so are no longer counted.
+  Meanwhile "Everyone who shares it is out" can't be true. It can be again once it is known
+  where they are, or once they turn off **Share with integrations** and so are no longer
+  counted.
 - **When a pause ends while Ola is at home,** "Ola got home" starts, although Ola didn't
   just arrive. The same goes for Off turned back On. [The example](#ola-got-home) says how
   to avoid it, and what that misses.

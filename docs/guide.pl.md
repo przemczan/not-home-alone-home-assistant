@@ -347,12 +347,12 @@ Zadanie jest dla kogokolwiek z rodziny. Aby dać je jednej osobie, dodaj na koń
   na przykład gdy jego telefon jest wyłączony. Wystarczy jedna taka osoba, żeby
   „Wszyscy, którzy to udostępniają, są poza domem” nie było prawdą.
 - **Domownik, którego lokalizacja jest Wstrzymana lub Wyłączona, też jest „nieznany”, a nigdy
-  „poza domem”,** od NotHomeAlone 1.32.0, dopóki nie będzie znów Włączona, a telefon nie
-  wyśle, gdzie jest. W tym czasie „Wszyscy, którzy to udostępniają, są poza domem” nie może
-  być prawdą. Znów może, gdy lokalizacja wróci albo gdy ta osoba wyłączy **Udostępniaj
-  integracjom** i przestanie być brana pod uwagę.
+  „poza domem”,** od NotHomeAlone 1.32.0, dopóki lokalizacja nie będzie znów Włączona, a
+  telefon nie wyśle, gdzie jest ta osoba. W tym czasie „Wszyscy, którzy to udostępniają, są
+  poza domem” nie może być prawdą. Znów może, gdy będzie wiadomo, gdzie ta osoba jest, albo
+  gdy wyłączy ona **Udostępniaj integracjom** i przestanie być brana pod uwagę.
 - **Gdy wstrzymanie kończy się, a Ola jest w domu,** uruchamia się „Ola jest w domu”, choć Ola
-  wcale właśnie nie wróciła. Tak samo jest, gdy Wyłączona lokalizacja znów jest Włączona.
+  była tam już wcześniej. Tak samo jest, gdy Wyłączona lokalizacja znów jest Włączona.
   [Przykład](#ola-jest-w-domu) mówi, jak tego uniknąć i co wtedy umknie.
 - **Po utracie połączenia,** nowym tokenie lub adresie albo po wybraniu domu lokalizator
   domownika zmienia się na to, gdzie jest teraz, więc „Ola jest w domu” może się
